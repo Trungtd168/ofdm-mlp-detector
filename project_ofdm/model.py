@@ -1,30 +1,28 @@
-"""Seven independent author-sized networks, each predicting 16 payload bits."""
+"""Float DNNs built from the selected experiment configuration."""
 
 import numpy as np
 import torch
 from torch import nn
-from .config import ARCHITECTURE, N_GROUPS
+from .config import N_GROUPS
 
-DEEPER_ARCHITECTURE = (256, 500, 250, 250, 120, 16)
-WIDER_ARCHITECTURE = (256, 750, 375, 180, 16)
 
 
 class GroupLinear(nn.Module):
-    def __init__(self, inputs, outputs):
+    def __init__(self, inputs, outputs, init_std=.1, init_limit=.2):
         super().__init__()
         self.weight = nn.Parameter(torch.empty(N_GROUPS, outputs, inputs))
         self.bias = nn.Parameter(torch.empty(N_GROUPS, 1, outputs))
-        nn.init.trunc_normal_(self.weight, std=.1, a=-.2, b=.2)
-        nn.init.trunc_normal_(self.bias, std=.1, a=-.2, b=.2)
+        nn.init.trunc_normal_(self.weight, std=init_std, a=-init_limit, b=init_limit)
+        nn.init.trunc_normal_(self.bias, std=init_std, a=-init_limit, b=init_limit)
 
     def forward(self, x):
         return torch.bmm(x, self.weight.transpose(1, 2)) + self.bias
 
 
 class Detector(nn.Module):
-    def __init__(self, sizes=ARCHITECTURE):
+    def __init__(self, sizes, init_std=.1, init_limit=.2):
         super().__init__()
-        self.layers = nn.ModuleList(GroupLinear(a, b)
+        self.layers = nn.ModuleList(GroupLinear(a, b, init_std, init_limit)
                                     for a, b in zip(sizes[:-1], sizes[1:]))
 
     def logits(self, x):
@@ -36,13 +34,6 @@ class Detector(nn.Module):
 
     def forward(self, x):
         return torch.sigmoid(self.logits(x))
-
-    def export(self, path):
-        arrays = {}
-        for i, layer in enumerate(self.layers, 1):
-            arrays[f"W{i}"] = layer.weight.detach().cpu().numpy().astype(np.float32)
-            arrays[f"b{i}"] = layer.bias[:, 0].detach().cpu().numpy().astype(np.float32)
-        np.savez(path, **arrays)
 
 
 def numpy_logits(x, weights):
@@ -64,13 +55,12 @@ def numpy_logits(x, weights):
 
 class SingleDetector(nn.Module):
     """One shared hidden stack with 112 output neurons."""
-    def __init__(self):
+    def __init__(self, sizes, init_std=.1, init_limit=.2):
         super().__init__()
-        sizes = (256, 500, 250, 120, 112)
         self.layers = nn.ModuleList(nn.Linear(a, b) for a, b in zip(sizes[:-1], sizes[1:]))
         for layer in self.layers:
-            nn.init.trunc_normal_(layer.weight, std=.1, a=-.2, b=.2)
-            nn.init.trunc_normal_(layer.bias, std=.1, a=-.2, b=.2)
+            nn.init.trunc_normal_(layer.weight, std=init_std, a=-init_limit, b=init_limit)
+            nn.init.trunc_normal_(layer.bias, std=init_std, a=-init_limit, b=init_limit)
 
     def logits(self, x):
         for layer in self.layers[:-1]:
@@ -80,9 +70,29 @@ class SingleDetector(nn.Module):
     def forward(self, x):
         return torch.sigmoid(self.logits(x))
 
-    def export(self, path):
-        arrays = {}
-        for i, layer in enumerate(self.layers, 1):
-            arrays[f'W{i}'] = layer.weight.detach().cpu().numpy().astype(np.float32)
-            arrays[f'b{i}'] = layer.bias.detach().cpu().numpy().astype(np.float32)
-        np.savez(path, **arrays)
+
+def build_model(config):
+    return (SingleDetector(config['architecture'],config['init_std'],config['init_limit']) if config['groups'] == 1
+            else Detector(config['architecture'],config['init_std'],config['init_limit']))
+
+
+def model_weights(model):
+    arrays = {}
+    grouped = isinstance(model, Detector)
+    for i, layer in enumerate(model.layers, 1):
+        arrays[f'W{i}'] = layer.weight.detach().cpu().numpy().astype(np.float32)
+        bias = layer.bias[:, 0] if grouped else layer.bias
+        arrays[f'b{i}'] = bias.detach().cpu().numpy().astype(np.float32)
+    return arrays
+
+
+def restore_model(config, weights):
+    model = build_model(config)
+    with torch.no_grad():
+        for i, layer in enumerate(model.layers, 1):
+            layer.weight.copy_(torch.from_numpy(weights[f'W{i}'].copy()))
+            bias = weights[f'b{i}']
+            if isinstance(model, Detector):
+                bias = bias[:, None, :]
+            layer.bias.copy_(torch.from_numpy(bias.copy()))
+    return model.eval()

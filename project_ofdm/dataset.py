@@ -1,6 +1,5 @@
 """Deterministic, file-disjoint channel pools and symbol datasets."""
 
-from pathlib import Path
 import zipfile
 
 import numpy as np
@@ -11,15 +10,19 @@ from .ofdm import receive, pilot_receive, frame_input
 SPLITS = {"train": range(1, 251), "validation": range(251, 301), "test": range(301, 401)}
 
 
-def load_channels(archive, split, rows_per_file=16):
+def load_channels(archive, split, rows_per_file=16, config=None):
     """Reservoir sample rows from each source file without expanding the 1.5 GB ZIP."""
     if split not in SPLITS:
         raise ValueError(split)
-    rng = np.random.default_rng(SEED + {"train": 1, "validation": 2, "test": 3}[split])
+    split_index = {"train": 0, "validation": 1, "test": 2}[split]
+    seed = config['channel_sampling_seeds'][split_index] if config else SEED+split_index+1
+    file_range = (range(config['channel_file_splits'][split][0], config['channel_file_splits'][split][1]+1)
+                  if config else SPLITS[split])
+    rng = np.random.default_rng(seed)
     channels, file_ids = [], []
     over_cp = 0
     with zipfile.ZipFile(archive) as z:
-        for file_id in SPLITS[split]:
+        for file_id in file_range:
             name = f"H_dataset/{file_id}.txt"
             chosen = []
             with z.open(name) as src:
@@ -50,10 +53,10 @@ def load_channels(archive, split, rows_per_file=16):
     return bank, np.asarray(file_ids, dtype=np.int16), over_cp
 
 
-def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB, paired=False):
+def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB, paired=False, pilot_noise_seed_offset=100000):
     rng = np.random.default_rng(seed)
     xs, labels, levels, codes = [], [], [], []
-    pilot_rng = np.random.default_rng(seed + 100000)
+    pilot_rng = np.random.default_rng(seed + pilot_noise_seed_offset)
     for snr in snrs:
         idx = rng.integers(0, len(channels), size=count_per_snr)
         bits = rng.integers(0, 2, size=(count_per_snr, N_BITS), dtype=np.uint8)
@@ -68,14 +71,3 @@ def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB, paired=Fa
         codes.append(file_ids[idx])
     return (np.concatenate(xs), np.concatenate(labels),
             np.concatenate(levels), np.concatenate(codes))
-
-
-def save_test_set(archive, output, count_per_snr=500):
-    channels, file_ids, _ = load_channels(archive, "test")
-    x, bits, snr_db, channel_file = make_symbols(
-        channels, file_ids, count_per_snr, SEED + 30, paired=True)
-    output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(output, x=x, bits=bits, snr_db=snr_db,
-                        channel_file=channel_file, seed=np.int64(SEED + 30))
-    return output

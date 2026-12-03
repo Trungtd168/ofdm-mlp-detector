@@ -43,29 +43,6 @@ def receive(bits, channels, snr_db, rng, noise=True):
     return np.concatenate((freq.real, freq.imag), axis=1).astype(np.float32)
 
 
-def ls_bits(iq):
-    iq = np.asarray(iq, dtype=np.float64)
-    if iq.ndim == 1:
-        iq = iq[None, :]
-    if iq.shape[1] != 128:
-        raise ValueError("Expected 64 real then 64 imaginary FFT values")
-    freq = iq[:, :64] + 1j * iq[:, 64:]
-    hp = freq[:, PILOTS] / PILOT_VALUE
-    xp = np.append(PILOTS, N_FFT)
-    bins = np.arange(N_FFT)
-    h = np.stack([
-        np.interp(bins, xp, np.append(row.real, row.real[0]))
-        + 1j * np.interp(bins, xp, np.append(row.imag, row.imag[0]))
-        for row in hp
-    ])
-    safe = np.where(np.abs(h) < 1e-12, 1e-12 + 0j, h)
-    eq = freq[:, DATA_BINS] / safe[:, DATA_BINS]
-    bits = np.empty((len(iq), N_BITS), dtype=np.uint8)
-    bits[:, 0::2] = eq.real >= 0
-    bits[:, 1::2] = eq.imag >= 0
-    return bits
-
-
 def pilot_receive(channels, snr_db, rng, noise=True):
     """Separate known pilot block, under the SAME channel as the payload."""
     channels = np.atleast_2d(channels)

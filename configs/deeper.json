@@ -1,12 +1,12 @@
 {
   "architecture": [
     256,
-    750,
-    375,
-    180,
+    500,
+    250,
+    250,
+    120,
     16
   ],
-  "model_type": "grouped_wider",
   "groups": 7,
   "payload_bits": 112,
   "loss": "MSE(sigmoid(logits), bits)",
@@ -18,7 +18,6 @@
   "seed": 20261202,
   "validation_seed": 20261222,
   "test_seed": 20261232,
-  "train_seed_rule": "SEED + 100 + epoch",
   "pilot_noise_seed_offset": 100000,
   "channel_sampling_seeds": [
     20261203,
@@ -51,7 +50,6 @@
   ],
   "epochs": 50,
   "symbols_per_snr": 1200,
-  "torch_version": "2.15.0+cpu",
   "input_order": "pilot real64, pilot imag64, payload real64, payload imag64",
   "pilot_block_real": [
     0.7071067811865475,
@@ -186,23 +184,15 @@
     -0.7071067811865475
   ],
   "source_commit": "423775dd6e57f52ad4bc9511b60b60f99a24fdac",
-  "parameter_count": 3814657,
-  "best_epochs": [
-    44,
-    50,
-    47,
-    50,
-    47,
-    50,
-    50
-  ],
-  "best_validation_mse": [
-    0.055010583251714706,
-    0.05295591056346893,
-    0.052566271275281906,
-    0.04968816041946411,
-    0.05145362392067909,
-    0.053219687193632126,
-    0.055054113268852234
-  ]
+  "name": "deeper",
+  "validation_symbols_per_snr": 200,
+  "test_symbols_per_snr": 500,
+  "fft_size": 64,
+  "cp_length": 16,
+  "init_std": 0.1,
+  "init_limit": 0.2,
+  "threads": 4,
+  "shuffle_seed_offset": 200,
+  "demo_seed_offset": 10,
+  "train_seed_offset": 100
 }

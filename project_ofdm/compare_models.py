@@ -1,84 +1,61 @@
-"""Compare the two trained architectures on exactly identical held-out frames."""
-
+"""Print a comparison directly from bundled results; optionally export a plot."""
 import argparse
 import csv
 import json
 from pathlib import Path
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
+import sys
 import numpy as np
-from .config import SNR_DB
+from .results import load_result
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--grouped', default='artifacts')
-    parser.add_argument('--single', '--candidate', dest='single', default='artifacts_single')
-    parser.add_argument('--candidate-label', default='DNN_1x112')
-    parser.add_argument('--out', default='comparison')
-    args = parser.parse_args()
-    candidates = ((Path(args.grouped),'DNN_7x16'),(Path(args.single),args.candidate_label))
-    grouped, single, out = Path(args.grouped), Path(args.single), Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    with np.load(grouped/'test_set.npz') as a, np.load(single/'test_set.npz') as b:
-        for key in a.files:
-            np.testing.assert_array_equal(a[key], b[key], err_msg=f'Test mismatch: {key}')
-    configs = [json.loads((p/'run_config.json').read_text()) for p in (grouped,single)]
-    for key in ('epochs','symbols_per_snr','seed','validation_seed','test_seed',
-                'batch_size','lr','loss','optimizer','alpha','eps','snr_db',
-                'channel_rows_per_file','channel_file_splits','train_seed_rule',
-                'pilot_block_real','pilot_block_imag'):
-        if configs[0][key] != configs[1][key]:
-            raise ValueError(f'Training configuration mismatch: {key}')
-    all_rows = []
-    baselines = []
-    for folder, label in candidates:
-        with (folder/'ber.csv').open() as f:
-            rows = list(csv.DictReader(f))
-        baselines.append([r for r in rows if r['detector']=='LS'])
-        for row in rows:
-            if row['detector']=='DNN':
-                row['detector'] = label
-                all_rows.append(row)
-    if baselines[0] != baselines[1]:
-        raise ValueError('LS must match on identical test frames')
-    all_rows.extend(baselines[0])
-    with (out/'ber.csv').open('w',newline='') as f:
-        writer = csv.DictWriter(f,fieldnames=['snr_db','detector','symbols','bits','errors','ber'])
-        writer.writeheader()
-        writer.writerows(all_rows)
-    plt.figure(figsize=(8,5))
-    for label, marker in (('DNN_7x16','o'),(args.candidate_label,'s'),('LS','^')):
-        rows = sorted((r for r in all_rows if r['detector']==label),key=lambda r:int(r['snr_db']))
-        plt.semilogy([int(r['snr_db']) for r in rows],
-                     [max(float(r['ber']),1/int(r['bits'])) for r in rows],
-                     marker=marker,label=label)
-    plt.xticks(SNR_DB)
-    plt.xlabel('SNR (dB)')
-    plt.ylabel('Bit error rate')
-    plt.grid(True,which='both',alpha=.3)
-    plt.legend()
-    plt.tight_layout()
-    plt.savefig(out/'ber.png',dpi=160)
-    plt.close()
-    summaries=[]
-    for folder,label in candidates:
-        with np.load(folder/'weights_float.npz') as w:
-            parameters=sum(w[k].size for k in w.files)
-            macs=sum(w[k].size for k in w.files if k.startswith('W'))
-        rows=[r for r in all_rows if r['detector']==label]
-        summaries.append(dict(model=label,parameters=parameters,float32_bytes=4*parameters,
-                              dense_macs_per_frame=macs,
-                              errors=sum(int(r['errors']) for r in rows),
-                              bits=sum(int(r['bits']) for r in rows)))
-    (out/'summary.json').write_text(json.dumps(dict(
-        test_identical=True,training_config_matched=True,runs_per_architecture=1,
-        models=summaries),indent=2))
-    print(json.dumps(summaries,indent=2))
-    for snr in SNR_DB:
-        print(snr,[(r['detector'],round(float(r['ber']),6))
-                    for r in all_rows if int(r['snr_db'])==snr])
+    parser=argparse.ArgumentParser()
+    parser.add_argument('results',nargs='*',help='NPZ files; default all results/*.npz')
+    parser.add_argument('--plot',help='Optional plot destination')
+    args=parser.parse_args()
+    paths=args.results or sorted(Path('results').glob('*.npz'))
+    if not paths:
+        parser.error('No results found')
+    bundles=[load_result(p) for p in paths]
+    configs=[json.loads(str(b['config_json'])) for b in bundles]
+    keys=('epochs','symbols_per_snr','seed','validation_seed','test_seed','batch_size','lr',
+          'loss','optimizer','alpha','eps','snr_db','channel_rows_per_file','channel_file_splits',
+          'channel_sampling_seeds','train_seed_offset','shuffle_seed_offset','pilot_noise_seed_offset',
+          'validation_symbols_per_snr','test_symbols_per_snr','pilot_block_real','pilot_block_imag')
+    for config,data in zip(configs[1:],bundles[1:]):
+        for key in keys:
+            if configs[0][key]!=config[key]:
+                raise ValueError(f'Training config mismatch: {key}')
+        for key in bundles[0]:
+            if key.startswith('test_'):
+                np.testing.assert_array_equal(bundles[0][key],data[key],err_msg=key)
+        np.testing.assert_array_equal(bundles[0]['ber'][bundles[0]['ber']['detector']=='LS'],
+                                      data['ber'][data['ber']['detector']=='LS'])
+    writer=csv.writer(sys.stdout, lineterminator="\n")
+    writer.writerow(['snr_db']+[c['name'] for c in configs]+['LS'])
+    curves=[]
+    for c,b in zip(configs,bundles):
+        curves.append([float(b['ber'][(b['ber']['detector']=='DNN')&(b['ber']['snr_db']==s)]['ber'][0])
+                       for s in configs[0]['snr_db']])
+    ls=[float(bundles[0]['ber'][(bundles[0]['ber']['detector']=='LS')&(bundles[0]['ber']['snr_db']==s)]['ber'][0])
+        for s in configs[0]['snr_db']]
+    for i,snr in enumerate(configs[0]['snr_db']):
+        writer.writerow([snr]+[f'{curve[i]:.6f}' for curve in curves]+[f'{ls[i]:.6f}'])
+    for c,b in zip(configs,bundles):
+        params=sum(v.size for k,v in b.items() if k.startswith(('W','b')) and k[1:].isdigit())
+        print(f"{c['name']}: {params:,} parameters",file=sys.stderr)
+    if args.plot:
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+        plt.figure(figsize=(8,5))
+        for c,curve in zip(configs,curves):
+            plt.semilogy(configs[0]['snr_db'],np.maximum(curve,1e-8),marker='o',label=c['name'])
+        plt.semilogy(configs[0]['snr_db'],np.maximum(ls,1e-8),marker='s',label='LS')
+        plt.xlabel('SNR (dB)');plt.ylabel('Bit error rate')
+        plt.grid(True,which='both',alpha=.3);plt.legend();plt.tight_layout()
+        path=Path(args.plot);path.parent.mkdir(parents=True,exist_ok=True)
+        plt.savefig(path,dpi=160);plt.close()
 
 
 if __name__=='__main__':
