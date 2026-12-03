@@ -43,9 +43,42 @@ class Detector(nn.Module):
 
 
 def numpy_logits(x, weights):
+    if weights['W1'].ndim == 2:
+        h = x
+        for i in range(1, 5):
+            h = h @ weights[f'W{i}'].T + weights[f'b{i}']
+            if i < 4:
+                h = np.maximum(h, 0)
+        return h
     h = np.broadcast_to(x, (N_GROUPS,) + x.shape)
     for i in range(1, 5):
         h = h @ weights[f"W{i}"].transpose(0, 2, 1) + weights[f"b{i}"][:, None, :]
         if i < 4:
             h = np.maximum(h, 0)
     return h.transpose(1, 0, 2).reshape(-1, N_GROUPS * 16)
+
+
+class SingleDetector(nn.Module):
+    """One shared hidden stack with 112 output neurons."""
+    def __init__(self):
+        super().__init__()
+        sizes = (256, 500, 250, 120, 112)
+        self.layers = nn.ModuleList(nn.Linear(a, b) for a, b in zip(sizes[:-1], sizes[1:]))
+        for layer in self.layers:
+            nn.init.trunc_normal_(layer.weight, std=.1, a=-.2, b=.2)
+            nn.init.trunc_normal_(layer.bias, std=.1, a=-.2, b=.2)
+
+    def logits(self, x):
+        for layer in self.layers[:-1]:
+            x = torch.relu(layer(x))
+        return self.layers[-1](x)
+
+    def forward(self, x):
+        return torch.sigmoid(self.logits(x))
+
+    def export(self, path):
+        arrays = {}
+        for i, layer in enumerate(self.layers, 1):
+            arrays[f'W{i}'] = layer.weight.detach().cpu().numpy().astype(np.float32)
+            arrays[f'b{i}'] = layer.bias.detach().cpu().numpy().astype(np.float32)
+        np.savez(path, **arrays)

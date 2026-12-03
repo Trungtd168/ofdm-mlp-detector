@@ -1,4 +1,4 @@
-"""Train independent author-sized DNNs for the group's 112 payload bits."""
+"""Train either independent 16-bit DNNs or a single 112-bit DNN."""
 import argparse
 import csv
 import json
@@ -8,19 +8,22 @@ import torch
 from .config import SEED, ARCHITECTURE, N_GROUPS, SNR_DB, PILOT_BLOCK
 from .dataset import load_channels, make_symbols, save_test_set
 from .ofdm import receive, pilot_receive, frame_input, frame_ls_bits
-from .model import Detector
+from .model import Detector, SingleDetector
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", default="data/H_dataset.zip")
-    parser.add_argument("--out", default="artifacts")
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--model", choices=("grouped", "single"), default="grouped")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--symbols-per-snr", type=int, default=1200)
     args = parser.parse_args()
     if args.epochs < 1 or args.symbols_per_snr < 1:
         parser.error("epochs and symbols-per-snr must be positive")
-    out = Path(args.out)
+    single = args.model == 'single'
+    groups = 1 if single else N_GROUPS
+    out = Path(args.out or ('artifacts_single' if single else 'artifacts'))
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(SEED)
     torch.set_num_threads(4)
@@ -28,7 +31,8 @@ def main():
     val_h, val_ids, _ = load_channels(args.archive, "validation")
     val_x, val_bits, _, _ = make_symbols(val_h, val_ids, 200, SEED+20, paired=True)
     save_test_set(args.archive, out / "test_set.npz")
-    metadata = dict(architecture=ARCHITECTURE, groups=N_GROUPS, payload_bits=112,
+    metadata = dict(architecture=(256,500,250,120,112) if single else ARCHITECTURE,
+                    model_type=args.model, groups=groups, payload_bits=112,
                     loss="MSE(sigmoid(logits), bits)", optimizer="RMSprop",
                     lr=.001, alpha=.9, eps=1e-10, batch_size=256,
                     seed=SEED, validation_seed=SEED+20, test_seed=SEED+30,
@@ -41,10 +45,11 @@ def main():
                     pilot_block_real=PILOT_BLOCK.real.tolist(), pilot_block_imag=PILOT_BLOCK.imag.tolist(),
                     source_commit="423775dd6e57f52ad4bc9511b60b60f99a24fdac")
     (out / "run_config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    model = Detector()
+    model = SingleDetector() if single else Detector()
+    metadata['parameter_count'] = sum(p.numel() for p in model.parameters())
     optimizer = torch.optim.RMSprop(model.parameters(), lr=.001, alpha=.9, eps=1e-10)
-    best = np.full(N_GROUPS, np.inf)
-    best_epochs = np.zeros(N_GROUPS, dtype=int)
+    best = np.full(groups, np.inf)
+    best_epochs = np.zeros(groups, dtype=int)
     best_state = {k:v.detach().clone() for k,v in model.state_dict().items()}
     vx = torch.from_numpy(val_x)
     vy = torch.from_numpy(val_bits.astype(np.float32))
@@ -62,21 +67,24 @@ def main():
                 idx = order[start:start+256]
                 optimizer.zero_grad()
                 loss = ((model(x[idx])-y[idx])**2).mean()
-                # Each independent group gets the gradient of its OWN mean loss.
-                (loss*N_GROUPS).backward()
+                # Grouped: sum of seven per-network means. Single: one mean over 112 bits.
+                (loss*groups).backward()
                 optimizer.step()
                 running += loss.item()*len(idx)
             model.eval()
             with torch.no_grad():
                 prediction = model(vx)
-                group_loss = ((prediction-vy)**2).reshape(-1,N_GROUPS,16).mean((0,2)).numpy()
+                group_loss = ((prediction-vy)**2).reshape(-1,groups,112//groups).mean((0,2)).numpy()
                 val_ber = float(((prediction>=.5)!=(vy>=.5)).float().mean())
             current_state = model.state_dict()
-            for group in range(N_GROUPS):
+            for group in range(groups):
                 if group_loss[group] < best[group]:
                     best[group], best_epochs[group] = group_loss[group], epoch
                     for k in best_state:
-                        best_state[k][group].copy_(current_state[k][group])
+                        if single:
+                            best_state[k].copy_(current_state[k])
+                        else:
+                            best_state[k][group].copy_(current_state[k][group])
             writer.writerow([epoch, running/len(x), float(group_loss.mean()), val_ber])
             f.flush()
             print(f"epoch {epoch:03d} mse={running/len(x):.5f} val={group_loss.mean():.5f} val_BER={val_ber:.5f}", flush=True)
@@ -98,7 +106,7 @@ def main():
     np.savez_compressed(out / "demo_symbol.npz",x=demo_x[0],bits=bits[0],
                         channel=h[0],noise=False,logits=logits,
                         mlp_bits=(logits>=0).astype(np.uint8))
-    print("Best epochs by 16-bit group:",best_epochs.tolist(),flush=True)
+    print("Best epochs by model:",best_epochs.tolist(),flush=True)
 
 
 if __name__ == "__main__":

@@ -79,3 +79,32 @@ Mỗi SNR có 500 frame, tức 56.000 bit cho mỗi bộ thu.
 | 30 | 0,02116 | 0,00066 |
 
 DNN tốt hơn LS ở 0–10 dB trong lần đo này, nhưng kém LS ở 15–30 dB. Không kết luận đã tái lập kết quả bài báo. NumPy và PyTorch cho cùng bit quyết định trên tập test, sai khác logit tối đa khoảng 1,62e-5. Các kiểm tra hồi quy gồm tích chập, LS không nhiễu, độc lập nhóm và xuất trọng số.
+
+## Thử nghiệm một mạng 112 đầu ra
+
+`SingleDetector` trong `model.py` dùng một mạng `256 → 500 → 250 → 120 → 112`: cùng đầu vào và các lớp ẩn như mỗi mạng cũ, nhưng ba lớp ẩn được dùng chung cho toàn bộ 112 bit. `Detector` mặc định vẫn là bảy mạng độc lập. Tham số `--model single` lưu kết quả riêng trong `artifacts_single/`.
+
+```powershell
+.\.venv\Scripts\python.exe -m project_ofdm.train --model single
+.\.venv\Scripts\python.exe -m project_ofdm.evaluate --artifacts artifacts_single
+.\.venv\Scripts\python.exe -m project_ofdm.compare_models
+```
+
+Hai cấu hình dùng cùng kênh, seed sinh dữ liệu, bit, pilot, nhiễu, thứ tự batch, 50 epoch, 8.400 frame/epoch, batch 256, RMSProp và MSE. Mã `compare_models.py` kiểm tra tập test giống hệt từng phần tử và cấu hình huấn luyện tương ứng khớp nhau trước khi tạo `comparison/ber.csv`, `ber.png`, `summary.json`. Checkpoint chọn theo validation MSE; mô hình đơn chọn một epoch cho toàn bộ 112 bit, mô hình nhóm chọn riêng từng mạng. Khởi tạo ngẫu nhiên có cùng seed nhưng kích thước trọng số khác nhau, không có cùng bộ trọng số khởi tạo. Loss của mô hình nhóm là tổng bảy MSE riêng để mỗi mạng được cập nhật như một mạng độc lập; mô hình đơn tối ưu một MSE trên 112 bit.
+
+| Kiến trúc | Tham số | Bộ nhớ float32 | MAC của các lớp Dense / frame |
+| --- | ---: | ---: | ---: |
+| 7 mạng × 16 đầu ra | 2.000.642 | 8.002.568 byte | 1.994.440 |
+| 1 mạng × 112 đầu ra | 297.422 | 1.189.688 byte | 296.440 |
+
+| SNR (dB) | BER 7 × 16 | BER 1 × 112 | BER LS |
+| ---: | ---: | ---: | ---: |
+| 0 | 0,22795 | 0,35996 | 0,29864 |
+| 5 | 0,11730 | 0,30920 | 0,16098 |
+| 10 | 0,05552 | 0,29368 | 0,06145 |
+| 15 | 0,03252 | 0,28509 | 0,02114 |
+| 20 | 0,02648 | 0,28489 | 0,00666 |
+| 25 | 0,02186 | 0,27809 | 0,00241 |
+| 30 | 0,02116 | 0,27945 | 0,00066 |
+
+Lần thử này mô hình đơn giảm khoảng 85,1% tham số nhưng BER kém hơn rõ rệt. Đây là so sánh hai kiến trúc với cùng ngân sách dữ liệu và epoch, không phải cùng tổng số tham số hay cùng chi phí tính toán. Chỉ chạy một seed cho mỗi cấu hình; chưa tối ưu riêng mạng đơn. Không kết luận rằng mọi mạng 112 đầu ra đều kém. Validation MSE của mạng đơn vẫn giảm ở epoch 50, nên chưa chứng minh đã hội tụ. NumPy/PyTorch cho cùng bit trên tập test của mạng đơn, sai khác logit tối đa khoảng 9,36e-6.

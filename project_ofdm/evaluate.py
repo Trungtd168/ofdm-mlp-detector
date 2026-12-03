@@ -12,7 +12,7 @@ import torch
 
 from .config import SNR_DB
 from .ofdm import frame_ls_bits
-from .model import Detector, numpy_logits
+from .model import Detector, SingleDetector, numpy_logits
 
 
 def main():
@@ -23,12 +23,13 @@ def main():
     with np.load(out / "test_set.npz") as test, np.load(out / "weights_float.npz") as weights:
         x, bits, snrs = test["x"], test["bits"], test["snr_db"]
         assert x.shape[1] == 256 and bits.shape[1] == 112
-        for i, (inputs, outputs) in enumerate(zip((256,500,250,120),(500,250,120,16)),1):
-            assert weights[f"W{i}"].shape == (7,outputs,inputs)
-            assert weights[f"b{i}"].shape == (7,outputs)
+        single = weights['W1'].ndim == 2
+        for i, (inputs, outputs) in enumerate(zip((256,500,250,120),(500,250,120,112 if single else 16)),1):
+            assert weights[f"W{i}"].shape == ((outputs,inputs) if single else (7,outputs,inputs))
+            assert weights[f"b{i}"].shape == ((outputs,) if single else (7,outputs))
         np_out = numpy_logits(x, weights)
     checkpoint = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=True)
-    model = Detector()
+    model = SingleDetector() if single else Detector()
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     torch.set_num_threads(min(4, torch.get_num_threads()))
