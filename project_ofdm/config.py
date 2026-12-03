@@ -29,6 +29,21 @@ def load_config(path):
 
 
 def validate_config(c):
+    if c.get('family') == 'paper':
+        if c['architecture'] != [128,600,304,120,16] or c['branches'] != 8 or c['shared_layers'] != 2:
+            raise ValueError('Paper family requires the Figure 2 architecture')
+        if c['weight_bits'] not in (0,4,6,8) or c['activation_bits'] != 16:
+            raise ValueError('Unsupported paper quantization setting')
+        if c['fft_size']!=64 or c['cp_length']!=16 or c['output_bits']!=128:
+            raise ValueError('Paper frame requires FFT64, CP16 and 128 output bits')
+        if c['training_channel_files']!=[1,300] or c['testing_channel_files']!=[301,400]:
+            raise ValueError('Paper channel bank uses files 1-300 / 301-400')
+        if not 0<c['training_channel_realizations']<=3000000 or not 0<c['testing_channel_realizations']<=1000000:
+            raise ValueError('Requested channel count exceeds the disjoint source banks')
+        for key in ('epochs','steps_per_epoch','batch_size','test_batch_size','validation_interval'):
+            if c[key]<1:
+                raise ValueError(f'{key} must be positive')
+        return
     if c['fft_size'] != N_FFT or c['cp_length'] != CP or c['payload_bits'] != N_BITS:
         raise ValueError('Only the 64-bin, CP16, 112-bit frame is supported')
     groups = c['groups']

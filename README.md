@@ -2,7 +2,52 @@
 
 Phần Python của Thành viên 1: mô phỏng OFDM, huấn luyện DNN float và đo BER với LS. Mỗi thí nghiệm có **một file cấu hình JSON** và **một file kết quả NPZ cùng tên**.
 
-## Các cấu hình và kết quả
+## Mục tiêu chính: Hình 6 của Brennsteiner và cộng sự
+
+Bài cần làm lại là **A Real-Time Deep Learning OFDM Receiver**, DOI `10.1145/3494049`. Các thử nghiệm bảy mạng Ye trước đây là thử nghiệm tham khảo, không phải mô hình đề xuất trong bài này. Đọc [báo cáo tái lập và giải thích sai khác](docs/reproduction.md) trước khi dùng kết quả trong báo cáo nhóm.
+
+Mô hình Hình 2 dùng đầu vào 128 I/Q xen kẽ **sau FFT của một symbol**, hai lớp dùng chung `128→600→304`, sau đó tám nhánh độc lập `304→120→16`. Tổng 566.400 trọng số, 568.392 tham số nếu tính bias. Đầu ra 128 bit gồm cả 16 bit pilot đã biết; BER chính chỉ đếm 112 bit dữ liệu, đồng thời lưu `ber_all` để đối chiếu cách đếm cả pilot.
+
+| Cấu hình | Mục đích | File kết quả |
+| --- | --- | --- |
+| `configs/paper_float.json` | Float, 2.000 epoch × 8 batch × 256 frame | `results/paper_float.npz` |
+| `configs/paper_float_updates.json` | Kiểm tra ảnh hưởng ngân sách: 32 batch/epoch | `results/paper_float_updates.npz` |
+| `configs/paper_bw4.json`, `paper_bw6.json`, `paper_bw8.json` | QAT, trọng số 4/6/8 bit, activation 16 bit | NPZ cùng tên trong `results/` |
+| `configs/paper_bw6_prune125.json`, `paper_bw6_prune25.json`, `paper_bw6_prune50.json` | BW6, pruning 12,5%/25%/50% | NPZ cùng tên trong `results/` |
+| `configs/paper_bw8_prune125.json`, `paper_bw8_prune25.json`, `paper_bw8_prune50.json` | BW8, pruning 12,5%/25%/50% | NPZ cùng tên trong `results/` |
+
+```powershell
+# Xem kết quả hiện có, không cần dữ liệu kênh hoặc GPU
+.\.venv\Scripts\python.exe -m project_ofdm.evaluate results/paper_float.npz
+.\.venv\Scripts\python.exe -m project_ofdm.compare_models --family paper
+
+# Biểu đồ thử tái lập Hình 6 (đường bài báo chỉ là điểm đọc xấp xỉ, không phải số liệu gốc)
+.\.venv\Scripts\python.exe -m project_ofdm.paper_report --plot work/figure6-attempt.png
+
+# Huấn luyện từ một cấu hình
+.\.venv\Scripts\python.exe -m project_ofdm.train --config configs/paper_float.json
+```
+
+Các kết quả paper được đo bằng PyTorch `2.11.0+cu128` trên RTX 3050. Môi trường CUDA đã chuẩn bị tại `work/cuda-venv/`; `.venv/` cũ dùng CPU và vẫn đọc kết quả được. Nếu chạy lại bằng CPU hoặc phiên bản thư viện khác, RNG có thể sinh mẫu bit/nhiễu khác nên không hứa khớp từng số lỗi. Muốn tái tạo môi trường GPU trên máy mới:
+
+```powershell
+uv venv work/cuda-venv --python 3.12
+uv pip install --python work/cuda-venv/Scripts/python.exe torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python work/cuda-venv/Scripts/python.exe numpy matplotlib
+.\work\cuda-venv\Scripts\python.exe -m project_ofdm.paper --suite --device cuda
+```
+
+`paper_data.py` đọc đầy đủ 4 triệu kênh vào cache trên đĩa, tạo frame một symbol, pilot kiểu comb, I/Q xen kẽ. `paper_model.py` là mạng chia nhánh, fake quantization và mask pruning. `paper.py` thực hiện lịch FP/QAT/pruning và đo test theo luồng; `paper_report.py` so sánh đường đo với tham chiếu Hình 6. Mỗi cấu hình vẫn chỉ ghi một NPZ chứa config, metadata, trạng thái mô hình, lịch train, BER dữ liệu, BER tất cả bit và demo. Bản float lưu thêm trạng thái ở epoch 500 để mọi biến thể QAT bắt đầu từ cùng checkpoint và optimizer.
+
+Tập test paper quá lớn để chép lặp vào từng kết quả: NPZ lưu công thức tạo mẫu, phiên bản/thiết bị RNG, số kênh và SHA-256 ZIP nguồn. Muốn đo lại đầy đủ cần ZIP và môi trường tương ứng. `evaluate --verify` với family paper chỉ kiểm tra demo nạp lại và suy luận NumPy; không gọi đó là kiểm tra lại BER trên một triệu kênh. Với family legacy, lệnh này vẫn tính lại toàn bộ tập test nhỏ đã lưu.
+
+Đo lại toàn bộ test và yêu cầu từng số lỗi khớp, trong môi trường CUDA gốc:
+
+```powershell
+.\work\cuda-venv\Scripts\python.exe -m project_ofdm.paper --evaluate results/paper_float.npz --device cuda
+```
+
+## Các thử nghiệm cũ (family legacy)
 
 | Cấu hình | Kiến trúc mỗi mạng | Số mạng | Kết quả |
 | --- | --- | ---: | --- |
@@ -27,7 +72,7 @@ Các thư mục `artifacts*` và `comparison*` cũ đã được gom và bỏ. C
 .\.venv\Scripts\python.exe -m project_ofdm.evaluate results/wider.npz --verify
 
 # So sánh toàn bộ cấu hình (in bảng ra terminal, không sinh thêm file kết quả)
-.\.venv\Scripts\python.exe -m project_ofdm.compare_models
+.\.venv\Scripts\python.exe -m project_ofdm.compare_models --family legacy
 
 # So sánh hai cấu hình và xuất biểu đồ khi cần
 .\.venv\Scripts\python.exe -m project_ofdm.compare_models results/baseline.npz results/wider.npz --plot work/ber.png

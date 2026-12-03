@@ -41,6 +41,9 @@ def compute_ber(x, bits, snrs, weights, config):
 
 def verify_result(data):
     config = json.loads(str(data['config_json']))
+    if config.get('family') == 'paper':
+        from .paper import verify
+        return verify(data)
     torch.set_num_threads(config['threads'])
     weights = {k:v for k,v in data.items() if k.startswith(('W','b')) and k[1:].isdigit()}
     model = restore_model(config, weights)

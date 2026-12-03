@@ -12,12 +12,24 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('results',nargs='*',help='NPZ files; default all results/*.npz')
     parser.add_argument('--plot',help='Optional plot destination')
+    parser.add_argument('--family',choices=('legacy','paper'),default='paper')
     args=parser.parse_args()
     paths=args.results or sorted(Path('results').glob('*.npz'))
     if not paths:
         parser.error('No results found')
     bundles=[load_result(p) for p in paths]
+    if not args.results:
+        bundles=[b for b in bundles if json.loads(str(b['config_json'])).get('family','legacy')==args.family]
+    if not bundles:
+        parser.error('No completed results for the selected family')
     configs=[json.loads(str(b['config_json'])) for b in bundles]
+    families={c.get('family','legacy') for c in configs}
+    if len(families)!=1:
+        parser.error('Cannot compare different physical frame interfaces; select one family')
+    if families=={'paper'}:
+        from .paper_report import compare
+        compare(bundles,configs,args.plot)
+        return
     keys=('epochs','symbols_per_snr','seed','validation_seed','test_seed','batch_size','lr',
           'loss','optimizer','alpha','eps','snr_db','channel_rows_per_file','channel_file_splits',
           'channel_sampling_seeds','train_seed_offset','shuffle_seed_offset','pilot_noise_seed_offset',

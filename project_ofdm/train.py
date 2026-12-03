@@ -13,11 +13,15 @@ from .results import save_result, compute_ber, verify_result, TRAIN_DTYPE
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--config',default='configs/baseline.json')
+    parser.add_argument('--config',default='configs/paper_float.json')
     parser.add_argument('--archive',default='data/H_dataset.zip')
     parser.add_argument('--out',help='Optional NPZ destination; default results/<name>.npz')
     args = parser.parse_args()
     c = load_config(args.config)
+    if c.get('family') == 'paper':
+        from .paper import run
+        run(c,args.archive,args.out)
+        return
     torch.manual_seed(c['seed'])
     torch.set_num_threads(c['threads'])
     banks = {split:load_channels(args.archive,split,c['channel_rows_per_file'],c)[:2]
