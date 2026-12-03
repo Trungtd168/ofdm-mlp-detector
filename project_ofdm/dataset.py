@@ -6,7 +6,7 @@ import zipfile
 import numpy as np
 
 from .config import CP, N_BITS, SEED, SNR_DB
-from .ofdm import receive
+from .ofdm import receive, pilot_receive, frame_input
 
 SPLITS = {"train": range(1, 251), "validation": range(251, 301), "test": range(301, 401)}
 
@@ -50,13 +50,19 @@ def load_channels(archive, split, rows_per_file=16):
     return bank, np.asarray(file_ids, dtype=np.int16), over_cp
 
 
-def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB):
+def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB, paired=False):
     rng = np.random.default_rng(seed)
     xs, labels, levels, codes = [], [], [], []
+    pilot_rng = np.random.default_rng(seed + 100000)
     for snr in snrs:
         idx = rng.integers(0, len(channels), size=count_per_snr)
         bits = rng.integers(0, 2, size=(count_per_snr, N_BITS), dtype=np.uint8)
-        xs.append(receive(bits, channels[idx], snr, rng))
+        data_fft = receive(bits, channels[idx], snr, rng)
+        if paired:
+            pilot = pilot_receive(channels[idx], snr, pilot_rng)
+            xs.append(frame_input(data_fft, pilot))
+        else:
+            xs.append(data_fft)
         labels.append(bits)
         levels.append(np.full(count_per_snr, snr, dtype=np.int16))
         codes.append(file_ids[idx])
@@ -67,7 +73,7 @@ def make_symbols(channels, file_ids, count_per_snr, seed, snrs=SNR_DB):
 def save_test_set(archive, output, count_per_snr=500):
     channels, file_ids, _ = load_channels(archive, "test")
     x, bits, snr_db, channel_file = make_symbols(
-        channels, file_ids, count_per_snr, SEED + 30)
+        channels, file_ids, count_per_snr, SEED + 30, paired=True)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(output, x=x, bits=bits, snr_db=snr_db,

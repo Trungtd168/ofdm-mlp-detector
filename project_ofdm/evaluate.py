@@ -11,13 +11,8 @@ import numpy as np
 import torch
 
 from .config import SNR_DB
-from .ofdm import ls_bits
-from .train import Detector
-
-
-def numpy_logits(x, weights):
-    h = np.maximum(x @ weights["W1"].T + weights["b1"], 0)
-    return h @ weights["W2"].T + weights["b2"]
+from .ofdm import ls_bits, frame_ls_bits
+from .model import Detector, numpy_logits
 
 
 def main():
@@ -27,9 +22,10 @@ def main():
     out = Path(args.artifacts)
     with np.load(out / "test_set.npz") as test, np.load(out / "weights_float.npz") as weights:
         x, bits, snrs = test["x"], test["bits"], test["snr_db"]
-        assert x.shape[1] == 128 and bits.shape[1] == 112
-        assert [weights[k].shape for k in ("W1", "b1", "W2", "b2")] == [
-            (32, 128), (32,), (112, 32), (112,)]
+        assert x.shape[1] == 256 and bits.shape[1] == 112
+        for i, (inputs, outputs) in enumerate(zip((256,500,250,120),(500,250,120,16)),1):
+            assert weights[f"W{i}"].shape == (7,outputs,inputs)
+            assert weights[f"b{i}"].shape == (7,outputs)
         np_out = numpy_logits(x, weights)
     checkpoint = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=True)
     model = Detector()
@@ -38,18 +34,20 @@ def main():
     torch.set_num_threads(min(4, torch.get_num_threads()))
     with torch.no_grad():
         torch_out = np.concatenate([
-            model(torch.from_numpy(chunk)).numpy()
+            model.logits(torch.from_numpy(chunk)).numpy()
             for chunk in np.array_split(x, max(1, int(np.ceil(len(x) / 256))))
         ])
     max_diff = float(np.max(np.abs(np_out - torch_out)))
     assert np.allclose(np_out, torch_out, rtol=1e-4, atol=1e-5), max_diff
     assert np.array_equal(np_out >= 0, torch_out >= 0)
     mlp = (np_out >= 0).astype(np.uint8)
-    ls = ls_bits(x)
+    ls_full = frame_ls_bits(x)
+    data_freq = np.fft.fft(x[:,128:192]+1j*x[:,192:256],axis=1)
+    ls = ls_bits(np.concatenate((data_freq.real,data_freq.imag),axis=1))
     rows = []
     for snr in SNR_DB:
         mask = snrs == snr
-        for name, prediction in (("MLP_float", mlp), ("LS", ls)):
+        for name, prediction in (("DNN_author", mlp), ("LS_full_pilot", ls_full), ("LS_8_embedded", ls)):
             errors = int(np.count_nonzero(prediction[mask] != bits[mask]))
             total = int(bits[mask].size)
             rows.append((snr, name, int(mask.sum()), total, errors, errors / total))
@@ -57,10 +55,14 @@ def main():
         writer = csv.writer(f)
         writer.writerow(("snr_db", "detector", "symbols", "bits", "errors", "ber"))
         writer.writerows(rows)
-    for name, marker in (("MLP_float", "o"), ("LS", "s")):
+    for name, marker in (("DNN_author", "o"), ("LS_full_pilot", "s"), ("LS_8_embedded", "^")):
         selected = [r for r in rows if r[1] == name]
         plt.semilogy([r[0] for r in selected], [max(r[5], 1 / r[3]) for r in selected],
                      marker=marker, label=name)
+    with np.load(out / "demo_symbol.npz") as demo, np.load(out / "weights_float.npz") as weights:
+        logits = numpy_logits(demo["x"][None,:], weights)[0]
+        assert np.allclose(logits,demo["logits"],rtol=1e-4,atol=1e-5)
+        assert np.array_equal(logits>=0,demo["mlp_bits"])
     plt.xlabel("SNR (dB)")
     plt.ylabel("Bit error rate")
     plt.grid(True, which="both", alpha=.3)

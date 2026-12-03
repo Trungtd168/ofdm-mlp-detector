@@ -1,58 +1,81 @@
-# OFDM bit detector bằng MLP float
+# OFDM DNN theo ki?n tr?c t?c gi?
 
-Phần việc **Thành viên 1**: mô phỏng OFDM 64 bin, tạo dữ liệu từ `H_dataset`, huấn luyện mạng `128 → 32 → 112`, và so BER với bộ thu ước lượng kênh LS. Mã ở `project_ofdm/`; kết quả bàn giao ở `artifacts/`.
+D? ?n Python 3 / NumPy / PyTorch c?a Th?nh vi?n 1. Theo y?u c?u c?p nh?t, m? h?nh ???c ??i t? `128 ? 32 ? 112` sang **7 m?ng ??c l?p `256 ? 500 ? 250 ? 120 ? 16`**, gh?p ??u ra th?nh 112 bit d? li?u. M?i l?p ?n d?ng ReLU, l?p cu?i sigmoid; train b?ng MSE v? RMSProp (lr 0,001, alpha 0,9).
 
-## Quy ước chung
+## Ngu?n v? ph?m vi ?p d?ng
 
-- FFT/IFFT 64 điểm, CP 16 mẫu. Pilot ở bin `0, 8, ..., 56`, giá trị `(1+j)/√2`; 56 bin còn lại mang QPSK.
-- Bit `0` là nhánh âm và bit `1` là nhánh dương; mỗi nhánh có biên độ `1/√2`.
-- Đầu vào MLP là 64 giá trị thực rồi 64 giá trị ảo của FFT, theo thứ tự bin tự nhiên. Đầu ra là 112 bit theo bin dữ liệu tăng dần, I trước Q. Logit `≥ 0` cho bit `1`.
-- Nhiễu AWGN được tính từ công suất trung bình của **64 mẫu hữu ích sau tích chập, trước khi thêm nhiễu** ở SNR đã chọn. Bộ thu LS lấy `Y/X` ở pilot, nội suy riêng phần thực và ảo, bao gồm đoạn tuần hoàn từ bin 56 về bin 0.
+Tham kh?o [haoyye/OFDM_DNN](https://github.com/haoyye/OFDM_DNN), commit `423775dd6e57f52ad4bc9511b60b60f99a24fdac`, ??c bi?t `DNN_Detection/Example.py`. M? hi?n t?i l? b?n tri?n khai PyTorch theo ki?n tr?c v? c?ch d?ng hai block c?a t?c gi?, **kh?ng ph?i b?n t?i l?p ch?nh x?c s? li?u b?i b?o**.
 
-## Nguồn dữ liệu
+C?c ?i?m theo t?c gi?: ??u v?o 256 s? th?c t? m?t block pilot v? m?t block d? li?u sau b? CP, ba l?p ?n 500/250/120, m?i m?ng d? ?o?n 16 bit, sigmoid + MSE + RMSProp, kh?i t?o truncated normal std 0,1.
 
-Tham khảo [haoyye/OFDM_DNN](https://github.com/haoyye/OFDM_DNN) tại commit [`423775dd6e57f52ad4bc9511b60b60f99a24fdac`](https://github.com/haoyye/OFDM_DNN/commit/423775dd6e57f52ad4bc9511b60b60f99a24fdac), nhất là `DNN_Detection/Example.py` và bốn phần ZIP trong `H_dataset/`. Mã của repo này viết lại cho cấu hình nhóm; không chép mã nguồn cũ. ZIP nguồn 261 MB và dữ liệu giải nén khoảng 1,5 GB, nên `data/` không đưa lên Git. Chương trình đọc trực tiếp ZIP ghép lại.
+C?c ?i?u ch?nh theo ?? ?n: block d? li?u v?n c? 8 pilot nh?ng ? bin 0,8,...,56 v? 56 bin QPSK mang 112 bit; v? v?y d?ng 7 m?ng thay v? 8 m?ng cho 128 bit. Th?m m?t block pilot ??y ?? 64 bin QPSK ?? bi?t, d?ng c?ng k?nh v?i block d? li?u, nhi?u ??c l?p. QPSK chu?n h?a nh?nh ?1/?2, AWGN t?nh t? c?ng su?t ?o?n h?u ?ch; m? g?c d?ng nh?nh ?1 v? c?ng su?t to?n ?o?n t?ch ch?p. Gi? split train/validation/test c?a nh?m v? ch?n checkpoint ri?ng cho t?ng nh?m 16 bit theo validation MSE. Ng?n s?ch m?c ??nh l? 50 epoch, kh?c l?ch hu?n luy?n r?t d?i trong m? g?c.
 
-Mỗi dòng kênh gồm nửa đầu là phần thực và nửa sau là phần ảo. Chọn ngẫu nhiên có seed 16 dòng trong mỗi file. File `1–250` cho train, `251–300` cho validation, `301–400` cho test. Các đáp ứng trong nguồn có 16 tap; mã kiểm tra mọi tap sau chỉ số 16 và báo lỗi nếu khác 0, vì chúng sẽ vượt CP. Không cắt ngắn kênh âm thầm.
+**?nh h??ng b?n giao:** giao di?n c? 128 I/Q sau FFT v? hai l?p Dense kh?ng c?n ?p d?ng. Th?nh vi?n 2 v? 3 ph?i c?p nh?t sang 256 ??u v?o mi?n th?i gian, 7 m?ng v?i 4 l?p Dense m?i m?ng, th?m block pilot v? b? nh? tr?ng s? l?n h?n. Bit v?n theo bin d? li?u t?ng d?n, I tr??c Q; nh?m g g?m bit `16*g` ??n `16*g+15`.
 
-## Chạy lại (PowerShell, Python 3.12)
+## Flow v? c?c file m? ngu?n
+
+1. `prepare_data.py`: gh?p 4 ph?n ZIP t? ngu?n th?nh `data/H_dataset.zip`.
+2. `dataset.py`: ch?n 16 d?ng k?nh/file b?ng seed c? ??nh; file 1?250 train, 251?300 validation, 301?400 test. Gh?p n?a th?c v? n?a ?o m?i d?ng; k?nh v??t CP b?o l?i, kh?ng c?t ng?n.
+3. `ofdm.py`: QPSK, FFT 64, CP 16, t?ch ch?p v? AWGN. `frame_input` ??ng g?i **pilot real64, pilot imag64, data real64, data imag64**. Hai block ch?u c?ng ??p ?ng k?nh.
+4. `model.py`: 7 m?ng ??c l?p, x? l? b?ng batch matrix multiplication; tr?ng s? kh?ng chia s? gi?a c?c nh?m. `forward` tr? x?c su?t sigmoid, `logits` tr? gi? tr? tr??c sigmoid. Bit 1 khi logit ? 0, t??ng ???ng x?c su?t ? 0,5.
+5. `train.py`: t?o d? li?u nhi?u SNR, train, ch?n checkpoint t?t nh?t ri?ng m?i nh?m, xu?t float32 v? demo.
+6. `evaluate.py`: ki?m tra suy lu?n NumPy/PyTorch r?i ?o BER c?ng symbol ? SNR 0,5,10,15,20,25,30 dB; v? bi?u ??.
+
+## So s?nh BER c?ng b?ng
+
+- `DNN_author`: nh?n block pilot b? sung v? block d? li?u.
+- `LS_full_pilot`: nh?n ch?nh hai block gi?ng DNN, ??c l??ng H=Ypilot/Xpilot ? ?? 64 bin, c?n b?ng r?i quy?t ??nh theo d?u. ??y l? m?c ??i chi?u c? c?ng th?ng tin pilot.
+- `LS_8_embedded`: ch? d?ng 8 pilot nh?ng trong block d? li?u, n?i suy ri?ng th?c/?o c? ?o?n v?ng v? bin 0. Gi? ?? ??i chi?u c?u h?nh c?; DNN c? th?m th?ng tin pilot n?n kh?ng d?ng k?t qu? n?y m?t m?nh ?? tuy?n b? l?i th? thu?t to?n.
+
+D? li?u test m?i gi? seed, bit, m? file k?nh v? t?n hi?u block d? li?u c?a l?n tr??c; b? sung pilot b?ng m?t RNG ri?ng. Ch?nh l?ch BER v?i m? h?nh c? ??ng th?i bao g?m thay ??i ki?n tr?c v? th?ng tin ??u v?o.
+
+## Ch?y tr?n PowerShell
 
 ```powershell
-git clone --depth 1 https://github.com/haoyye/OFDM_DNN.git ..\OFDM_DNN
+# M?y m?i: chu?n b? m?i tr??ng v? d? li?u
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+git clone --depth 1 https://github.com/haoyye/OFDM_DNN.git ..\OFDM_DNN
 .\.venv\Scripts\python.exe -m project_ofdm.prepare_data --source ..\OFDM_DNN
+
+# Train l?i (ghi ?? artifact hi?n t?i), r?i ??nh gi?
 .\.venv\Scripts\python.exe -m project_ofdm.train
 .\.venv\Scripts\python.exe -m project_ofdm.evaluate
+
+# Ch? ??nh gi? m? h?nh ?? c?: ch? c?n l?nh evaluate, kh?ng c?n ZIP ngu?n
+# Ki?m tra h?i quy
+.\.venv\Scripts\python.exe -m unittest discover -s tests
 ```
 
-Seed chung là `20261202`. Train dùng Adam `lr=0,001`, `BCEWithLogitsLoss`, batch tối đa 256, tối đa 50 epoch và dừng sớm sau 8 epoch không cải thiện validation loss. Mỗi epoch tạo 1.200 symbol cho mỗi mức SNR `0, 5, 10, 15, 20, 25, 30 dB`, từ kênh train. Validation cố định 200 symbol mỗi mức; test cố định 500 symbol mỗi mức, dùng seed `20261232`. Checkpoint chọn theo validation loss thấp nhất. Validation và test dùng file kênh tách biệt hoàn toàn với train.
+M?i epoch t?o 1.200 symbol/SNR, validation c? ??nh 200 symbol/SNR, test 500 symbol/SNR (56.000 bit/SNR). Seed v? l?ch sinh d? li?u, c?u h?nh pilot, th?ng s? ch?y, phi?n b?n PyTorch v? epoch t?t nh?t t?ng nh?m n?m trong `artifacts/run_config.json`. C? th? th? ng?n s?ch kh?c qua `--epochs` v? `--symbols-per-snr`; ch? ch?n m? h?nh theo validation, kh?ng d?ng BER test ?? ch?n checkpoint.
 
-## Tệp bàn giao
+## Artifact b?n giao m?i
 
-| Tệp | Nội dung |
+| File | N?i dung |
 | --- | --- |
-| `artifacts/demo_symbol.npz` | I/Q FFT, 112 bit phát, logit và bit MLP dự đoán. Kênh `h=[1]`, không nhiễu; LS khôi phục đủ 112 bit. |
-| `artifacts/weights_float.npz` | `W1[32,128]`, `b1[32]`, `W2[112,32]`, `b2[112]`, đều `float32`, hàng là neuron đầu ra. |
-| `artifacts/checkpoint.pt` | Trạng thái PyTorch ở validation loss thấp nhất. |
-| `artifacts/test_set.npz` | Tập test cố định: `x`, `bits`, `snr_db`, `channel_file`, `seed`. |
-| `artifacts/ber.csv`, `artifacts/ber.png` | Số symbol, bit, lỗi và BER của MLP float và LS trên cùng tập test. |
-| `artifacts/training.csv` | Loss train và validation theo epoch. |
+| `weights_float.npz` | `W1[7,500,256]`, `W2[7,250,500]`, `W3[7,120,250]`, `W4[7,16,120]`; bias `b1[7,500]` ... `b4[7,16]`. Float32, th? t? nh?m / neuron ??u ra / ??u v?o. |
+| `checkpoint.pt` | Tr?ng s? t?t nh?t t?ng m?ng 16 bit, epoch v? validation MSE. |
+| `test_set.npz` | `x[3500,256]`, `bits[3500,112]`, `snr_db`, `channel_file`, `seed`. |
+| `demo_symbol.npz` | Demo h=[1], kh?ng nhi?u, `x[256]`, `bits[112]`, logit v? bit DNN; LS kh?i ph?c ?? 112 bit. |
+| `training.csv` | Train MSE, validation MSE/BER t?ng epoch. |
+| `ber.csv`, `ber.png` | K?t qu? ?o ba b? thu tr?n c?ng frame test. |
+| `run_config.json` | C?u h?nh v? metadata ?? ch?y l?i. |
+| `legacy_128_32_112/` | K?t qu? c? ???c gi? nguy?n. M? ch?y t??ng ?ng n?m trong commit `d28667e`; evaluate hi?n t?i ch? d?ng artifact m?i. |
 
-`evaluate.py` nạp lại trọng số bằng NumPy, tính `ReLU(x @ W1.T + b1) @ W2.T + b2`, kiểm tra logit và bit dự đoán với PyTorch, rồi tính BER. `test_set.npz` và `weights_float.npz` là đầu vào cho phần lượng tử hóa của Thành viên 2. `channel_file` lưu mã file nguồn cho từng symbol kiểm thử.
+T?ng m? h?nh c? kho?ng 2 tri?u tham s? float; ph?n FPGA c?n t?nh l?i t?i nguy?n v? ?? tr?. `data/` v? `.venv/` kh?ng ??a l?n Git; d? li?u ngu?n ZIP 261 MB, gi?i n?n kho?ng 1,5 GB.
 
-## Kết quả chạy đã bàn giao
+## K?t qu? l?n ch?y 50 epoch
 
-Checkpoint tốt nhất ở epoch 50, validation loss `0,681270`. Sai khác logit lớn nhất giữa NumPy và PyTorch trên tập test là `2,5×10⁻⁶`; mọi bit quyết định trùng nhau. Mỗi mức SNR có 500 symbol, tức 56.000 bit cho mỗi bộ thu.
+M?i m?c SNR c? 500 frame / 56.000 bit. Checkpoint t?ng nh?m ???c ch?n ??c l?p theo validation MSE; test ch? d?ng sau hu?n luy?n.
 
-| SNR | BER MLP float | BER LS |
-| ---: | ---: | ---: |
-| 0 dB | 0,46234 | 0,29596 |
-| 5 dB | 0,45312 | 0,17450 |
-| 10 dB | 0,45096 | 0,09171 |
-| 15 dB | 0,44434 | 0,05793 |
-| 20 dB | 0,44425 | 0,05361 |
-| 25 dB | 0,43896 | 0,04400 |
-| 30 dB | 0,44279 | 0,04223 |
+| SNR (dB) | DNN m?i | LS c?ng block pilot | LS 8 pilot nh?ng |
+| ---: | ---: | ---: | ---: |
+| 0 | 0.22795 | 0.29864 | 0.29596 |
+| 5 | 0.11730 | 0.16098 | 0.17450 |
+| 10 | 0.05552 | 0.06145 | 0.09171 |
+| 15 | 0.03252 | 0.02114 | 0.05793 |
+| 20 | 0.02648 | 0.00666 | 0.05361 |
+| 25 | 0.02186 | 0.00241 | 0.04400 |
+| 30 | 0.02116 | 0.00066 | 0.04223 |
 
-Với kiến trúc 32 neuron ẩn theo phân công, MLP float hiện kém LS trên bộ kênh này; không dùng BER của MLP như bằng chứng đã đạt chất lượng thu tối ưu. `ber.csv` lưu số lỗi chính xác để cả nhóm đối chiếu hoặc thử cải thiện sau.
+? 20 dB, BER c? 0,44425 gi?m c?n 0,02648. DNN t?t h?n LS c?ng pilot ? 0?10 dB trong l?n ?o n?y, nh?ng k?m LS c?ng pilot ? 15?30 dB. Kh?ng k?t lu?n ?? t?i l?p k?t qu? b?i b?o. NumPy v? PyTorch cho c?ng bit quy?t ??nh tr?n to?n b? t?p test; sai kh?c logit l?n nh?t kho?ng 1,62e-5. C?c ki?m tra h?i quy g?m t?ch ch?p, quy?t ??nh LS kh?ng nhi?u, ??c l?p nh?m v? export tr?ng s?.
