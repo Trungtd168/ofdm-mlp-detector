@@ -7,7 +7,7 @@ import numpy as np
 import torch
 from project_ofdm.config import PILOT_BLOCK
 from project_ofdm.ofdm import receive, pilot_receive, frame_input, frame_ls_bits
-from project_ofdm.model import Detector, SingleDetector, numpy_logits, DEEPER_ARCHITECTURE
+from project_ofdm.model import Detector, SingleDetector, numpy_logits, DEEPER_ARCHITECTURE, WIDER_ARCHITECTURE
 from project_ofdm.dataset import make_symbols
 
 
@@ -77,6 +77,21 @@ class AuthorModelTests(unittest.TestCase):
             model.export(path)
             with np.load(path) as weights:
                 self.assertEqual(weights['W5'].shape, (7, 16, 120))
+                np.testing.assert_allclose(numpy_logits(x, weights), expected, atol=1e-5, rtol=1e-4)
+        model(torch.from_numpy(x))[:, :16].sum().backward()
+        self.assertTrue(all(torch.count_nonzero(p.grad[1:]) == 0 for p in model.parameters()))
+
+    def test_wider_export_and_independent_groups(self):
+        model = Detector(WIDER_ARCHITECTURE)
+        x = self.rng.normal(size=(3, 256)).astype(np.float32)
+        expected = model.logits(torch.from_numpy(x)).detach().numpy()
+        self.assertEqual(expected.shape, (3, 112))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'wider.npz'
+            model.export(path)
+            with np.load(path) as weights:
+                self.assertEqual(weights['W1'].shape, (7, 750, 256))
+                self.assertEqual(weights['W4'].shape, (7, 16, 180))
                 np.testing.assert_allclose(numpy_logits(x, weights), expected, atol=1e-5, rtol=1e-4)
         model(torch.from_numpy(x))[:, :16].sum().backward()
         self.assertTrue(all(torch.count_nonzero(p.grad[1:]) == 0 for p in model.parameters()))

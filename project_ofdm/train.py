@@ -8,24 +8,26 @@ import torch
 from .config import SEED, ARCHITECTURE, N_GROUPS, SNR_DB, PILOT_BLOCK
 from .dataset import load_channels, make_symbols, save_test_set
 from .ofdm import receive, pilot_receive, frame_input, frame_ls_bits
-from .model import Detector, SingleDetector, DEEPER_ARCHITECTURE
+from .model import Detector, SingleDetector, DEEPER_ARCHITECTURE, WIDER_ARCHITECTURE
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", default="data/H_dataset.zip")
     parser.add_argument("--out", default=None)
-    parser.add_argument("--model", choices=("grouped", "single", "grouped_deeper"), default="grouped")
+    architectures = dict(grouped=ARCHITECTURE, single=(256,500,250,120,112),
+                         grouped_deeper=DEEPER_ARCHITECTURE, grouped_wider=WIDER_ARCHITECTURE)
+    parser.add_argument("--model", choices=tuple(architectures), default="grouped")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--symbols-per-snr", type=int, default=1200)
     args = parser.parse_args()
     if args.epochs < 1 or args.symbols_per_snr < 1:
         parser.error("epochs and symbols-per-snr must be positive")
     single = args.model == 'single'
-    architecture = ((256,500,250,120,112) if single else
-                    DEEPER_ARCHITECTURE if args.model == 'grouped_deeper' else ARCHITECTURE)
+    architecture = architectures[args.model]
     groups = 1 if single else N_GROUPS
-    default_out = dict(grouped='artifacts', single='artifacts_single', grouped_deeper='artifacts_deeper')
+    default_out = dict(grouped='artifacts', single='artifacts_single',
+                       grouped_deeper='artifacts_deeper', grouped_wider='artifacts_wider')
     out = Path(args.out or default_out[args.model])
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(SEED)

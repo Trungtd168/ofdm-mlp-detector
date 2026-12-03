@@ -136,3 +136,39 @@ Kết quả đo sau 50 epoch, mỗi mức SNR có 56.000 bit:
 | 30 | 0,02116 | 0,02195 |
 
 Tổng lỗi trên 392.000 bit: bản gốc 28.156 lỗi, bản thêm lớp 28.753 lỗi. Thêm lớp chưa có lợi trong lần chạy này; bản gốc vẫn là mô hình mặc định. Không suy rộng thành kết luận mọi mạng sâu hơn đều kém, vì chưa chạy nhiều seed hoặc điều chỉnh lịch learning rate/ngân sách huấn luyện theo validation. NumPy và PyTorch cho cùng bit với bản thêm lớp trên toàn bộ tập test, sai khác logit tối đa khoảng 2,1e-5; năm kiểm tra hồi quy đều đạt.
+
+## Thử tăng số neuron trong mỗi lớp ẩn
+
+Biến thể `grouped_wider` dùng **7 × `256 → 750 → 375 → 180 → 16`**. Cả ba lớp ẩn tăng 50% số neuron so với 500/250/120 của bản gốc; giữ nguyên ba lớp ẩn, đầu vào 256 số và đầu ra tổng 112 bit. Đây là thử tăng độ rộng, khác thử thêm lớp `grouped_deeper`.
+
+```powershell
+.\.venv\Scripts\python.exe -m project_ofdm.train --model grouped_wider
+.\.venv\Scripts\python.exe -m project_ofdm.evaluate --artifacts artifacts_wider
+.\.venv\Scripts\python.exe -m project_ofdm.compare_models --candidate artifacts_wider --candidate-label DNN_7x16_wider --out comparison_width
+```
+
+Kết quả riêng nằm trong `artifacts_wider/`, so sánh với bản gốc và LS nằm trong `comparison_width/`. File trọng số gồm `W1[7,750,256]`, `W2[7,375,750]`, `W3[7,180,375]`, `W4[7,16,180]` và các bias tương ứng. Khối lượng tính toán và bộ nhớ lớn hơn; không tự động chuyển biến thể thử nghiệm thành mô hình mặc định.
+
+Giữ cùng dữ liệu, seed, thứ tự batch, RMSProp, MSE, learning rate và 50 epoch như bản gốc. Tập test được kiểm tra giống hệt từng phần tử trước khi so sánh. Đây là một lần chạy với cùng ngân sách dữ liệu và epoch; chưa phải cùng số tham số hoặc cùng thời gian tính toán, chưa chạy nhiều seed và chưa tối ưu riêng từng biến thể.
+
+Kết quả sau 50 epoch:
+
+| SNR (dB) | BER 7×16 gốc | BER 7×16 rộng hơn | BER LS |
+| ---: | ---: | ---: | ---: |
+| 0 | 0,22795 | 0,22693 | 0,29864 |
+| 5 | 0,11730 | 0,11596 | 0,16098 |
+| 10 | 0,05552 | 0,05275 | 0,06145 |
+| 15 | 0,03252 | 0,02873 | 0,02114 |
+| 20 | 0,02648 | 0,02255 | 0,00666 |
+| 25 | 0,02186 | 0,01916 | 0,00241 |
+| 30 | 0,02116 | 0,01896 | 0,00066 |
+
+Ở 20 dB, số lỗi giảm từ 1.483 xuống 1.263 trên cùng 56.000 bit (giảm khoảng 14,8% số lỗi). Tổng trên 392.000 bit, bản gốc có 28.156 lỗi, bản rộng có 27.163 lỗi. Bản rộng tốt hơn ở cả bảy điểm SNR trong lần đo, nhưng vẫn kém LS ở 15–30 dB. Một seed chưa đủ để khẳng định ưu thế ổn định qua các lần khởi tạo.
+
+| Tài nguyên suy luận | Bản gốc | Bản rộng |
+| --- | ---: | ---: |
+| Tham số | 2.000.642 | 3.814.657 |
+| Bộ nhớ float32 (byte) | 8.002.568 | 15.258.628 |
+| MAC Dense / frame | 1.994.440 | 3.805.410 |
+
+Tăng 50% neuron mỗi lớp làm số tham số và MAC tăng gần 91%, vì ma trận nối hai lớp ẩn tăng theo cả hai chiều. Không đổi mô hình mặc định chỉ theo điểm test tốt hơn; biến thể vẫn là một thử nghiệm riêng. NumPy/PyTorch cho cùng bit dự đoán trên tập test của bản rộng, sai khác logit tối đa khoảng 2,29e-5; sáu kiểm tra hồi quy đều đạt.

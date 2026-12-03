@@ -6,6 +6,7 @@ from torch import nn
 from .config import ARCHITECTURE, N_GROUPS
 
 DEEPER_ARCHITECTURE = (256, 500, 250, 250, 120, 16)
+WIDER_ARCHITECTURE = (256, 750, 375, 180, 16)
 
 
 class GroupLinear(nn.Module):
