@@ -11,7 +11,7 @@ import numpy as np
 import torch
 
 from .config import SNR_DB
-from .ofdm import ls_bits, frame_ls_bits
+from .ofdm import frame_ls_bits
 from .model import Detector, numpy_logits
 
 
@@ -41,13 +41,11 @@ def main():
     assert np.allclose(np_out, torch_out, rtol=1e-4, atol=1e-5), max_diff
     assert np.array_equal(np_out >= 0, torch_out >= 0)
     mlp = (np_out >= 0).astype(np.uint8)
-    ls_full = frame_ls_bits(x)
-    data_freq = np.fft.fft(x[:,128:192]+1j*x[:,192:256],axis=1)
-    ls = ls_bits(np.concatenate((data_freq.real,data_freq.imag),axis=1))
+    ls = frame_ls_bits(x)
     rows = []
     for snr in SNR_DB:
         mask = snrs == snr
-        for name, prediction in (("DNN_author", mlp), ("LS_full_pilot", ls_full), ("LS_8_embedded", ls)):
+        for name, prediction in (("DNN", mlp), ("LS", ls)):
             errors = int(np.count_nonzero(prediction[mask] != bits[mask]))
             total = int(bits[mask].size)
             rows.append((snr, name, int(mask.sum()), total, errors, errors / total))
@@ -55,7 +53,8 @@ def main():
         writer = csv.writer(f)
         writer.writerow(("snr_db", "detector", "symbols", "bits", "errors", "ber"))
         writer.writerows(rows)
-    for name, marker in (("DNN_author", "o"), ("LS_full_pilot", "s"), ("LS_8_embedded", "^")):
+    plt.figure()
+    for name, marker in (("DNN", "o"), ("LS", "s")):
         selected = [r for r in rows if r[1] == name]
         plt.semilogy([r[0] for r in selected], [max(r[5], 1 / r[3]) for r in selected],
                      marker=marker, label=name)
@@ -69,6 +68,7 @@ def main():
     plt.legend()
     plt.tight_layout()
     plt.savefig(out / "ber.png", dpi=160)
+    plt.close()
     print(f"NumPy / PyTorch maximum logit difference: {max_diff:.3g}")
     for row in rows:
         print(f"{row[0]:2d} dB {row[1]:9s} errors={row[4]:5d}/{row[3]} BER={row[5]:.5f}")
