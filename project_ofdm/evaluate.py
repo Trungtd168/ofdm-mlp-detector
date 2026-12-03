@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+import json
 from pathlib import Path
 
 import matplotlib
@@ -20,16 +21,17 @@ def main():
     parser.add_argument("--artifacts", default="artifacts")
     args = parser.parse_args()
     out = Path(args.artifacts)
+    architecture = json.loads((out / 'run_config.json').read_text())['architecture']
     with np.load(out / "test_set.npz") as test, np.load(out / "weights_float.npz") as weights:
         x, bits, snrs = test["x"], test["bits"], test["snr_db"]
         assert x.shape[1] == 256 and bits.shape[1] == 112
         single = weights['W1'].ndim == 2
-        for i, (inputs, outputs) in enumerate(zip((256,500,250,120),(500,250,120,112 if single else 16)),1):
+        for i, (inputs, outputs) in enumerate(zip(architecture[:-1],architecture[1:]),1):
             assert weights[f"W{i}"].shape == ((outputs,inputs) if single else (7,outputs,inputs))
             assert weights[f"b{i}"].shape == ((outputs,) if single else (7,outputs))
         np_out = numpy_logits(x, weights)
     checkpoint = torch.load(out / "checkpoint.pt", map_location="cpu", weights_only=True)
-    model = SingleDetector() if single else Detector()
+    model = SingleDetector() if single else Detector(architecture)
     model.load_state_dict(checkpoint["state_dict"])
     model.eval()
     torch.set_num_threads(min(4, torch.get_num_threads()))

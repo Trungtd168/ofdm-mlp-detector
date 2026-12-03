@@ -14,9 +14,11 @@ from .config import SNR_DB
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--grouped', default='artifacts')
-    parser.add_argument('--single', default='artifacts_single')
+    parser.add_argument('--single', '--candidate', dest='single', default='artifacts_single')
+    parser.add_argument('--candidate-label', default='DNN_1x112')
     parser.add_argument('--out', default='comparison')
     args = parser.parse_args()
+    candidates = ((Path(args.grouped),'DNN_7x16'),(Path(args.single),args.candidate_label))
     grouped, single, out = Path(args.grouped), Path(args.single), Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     with np.load(grouped/'test_set.npz') as a, np.load(single/'test_set.npz') as b:
@@ -31,7 +33,7 @@ def main():
             raise ValueError(f'Training configuration mismatch: {key}')
     all_rows = []
     baselines = []
-    for folder, label in ((grouped,'DNN_7x16'),(single,'DNN_1x112')):
+    for folder, label in candidates:
         with (folder/'ber.csv').open() as f:
             rows = list(csv.DictReader(f))
         baselines.append([r for r in rows if r['detector']=='LS'])
@@ -47,7 +49,7 @@ def main():
         writer.writeheader()
         writer.writerows(all_rows)
     plt.figure(figsize=(8,5))
-    for label, marker in (('DNN_7x16','o'),('DNN_1x112','s'),('LS','^')):
+    for label, marker in (('DNN_7x16','o'),(args.candidate_label,'s'),('LS','^')):
         rows = sorted((r for r in all_rows if r['detector']==label),key=lambda r:int(r['snr_db']))
         plt.semilogy([int(r['snr_db']) for r in rows],
                      [max(float(r['ber']),1/int(r['bits'])) for r in rows],
@@ -61,7 +63,7 @@ def main():
     plt.savefig(out/'ber.png',dpi=160)
     plt.close()
     summaries=[]
-    for folder,label in ((grouped,'DNN_7x16'),(single,'DNN_1x112')):
+    for folder,label in candidates:
         with np.load(folder/'weights_float.npz') as w:
             parameters=sum(w[k].size for k in w.files)
             macs=sum(w[k].size for k in w.files if k.startswith('W'))

@@ -5,6 +5,8 @@ import torch
 from torch import nn
 from .config import ARCHITECTURE, N_GROUPS
 
+DEEPER_ARCHITECTURE = (256, 500, 250, 250, 120, 16)
+
 
 class GroupLinear(nn.Module):
     def __init__(self, inputs, outputs):
@@ -19,10 +21,10 @@ class GroupLinear(nn.Module):
 
 
 class Detector(nn.Module):
-    def __init__(self):
+    def __init__(self, sizes=ARCHITECTURE):
         super().__init__()
         self.layers = nn.ModuleList(GroupLinear(a, b)
-                                    for a, b in zip(ARCHITECTURE[:-1], ARCHITECTURE[1:]))
+                                    for a, b in zip(sizes[:-1], sizes[1:]))
 
     def logits(self, x):
         x = x.unsqueeze(0).expand(N_GROUPS, -1, -1)
@@ -43,17 +45,18 @@ class Detector(nn.Module):
 
 
 def numpy_logits(x, weights):
+    n_layers = sum(k.startswith('W') for k in weights.keys())
     if weights['W1'].ndim == 2:
         h = x
-        for i in range(1, 5):
+        for i in range(1, n_layers + 1):
             h = h @ weights[f'W{i}'].T + weights[f'b{i}']
-            if i < 4:
+            if i < n_layers:
                 h = np.maximum(h, 0)
         return h
     h = np.broadcast_to(x, (N_GROUPS,) + x.shape)
-    for i in range(1, 5):
+    for i in range(1, n_layers + 1):
         h = h @ weights[f"W{i}"].transpose(0, 2, 1) + weights[f"b{i}"][:, None, :]
-        if i < 4:
+        if i < n_layers:
             h = np.maximum(h, 0)
     return h.transpose(1, 0, 2).reshape(-1, N_GROUPS * 16)
 

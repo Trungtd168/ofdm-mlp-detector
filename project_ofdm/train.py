@@ -8,22 +8,25 @@ import torch
 from .config import SEED, ARCHITECTURE, N_GROUPS, SNR_DB, PILOT_BLOCK
 from .dataset import load_channels, make_symbols, save_test_set
 from .ofdm import receive, pilot_receive, frame_input, frame_ls_bits
-from .model import Detector, SingleDetector
+from .model import Detector, SingleDetector, DEEPER_ARCHITECTURE
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", default="data/H_dataset.zip")
     parser.add_argument("--out", default=None)
-    parser.add_argument("--model", choices=("grouped", "single"), default="grouped")
+    parser.add_argument("--model", choices=("grouped", "single", "grouped_deeper"), default="grouped")
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--symbols-per-snr", type=int, default=1200)
     args = parser.parse_args()
     if args.epochs < 1 or args.symbols_per_snr < 1:
         parser.error("epochs and symbols-per-snr must be positive")
     single = args.model == 'single'
+    architecture = ((256,500,250,120,112) if single else
+                    DEEPER_ARCHITECTURE if args.model == 'grouped_deeper' else ARCHITECTURE)
     groups = 1 if single else N_GROUPS
-    out = Path(args.out or ('artifacts_single' if single else 'artifacts'))
+    default_out = dict(grouped='artifacts', single='artifacts_single', grouped_deeper='artifacts_deeper')
+    out = Path(args.out or default_out[args.model])
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(SEED)
     torch.set_num_threads(4)
@@ -31,7 +34,7 @@ def main():
     val_h, val_ids, _ = load_channels(args.archive, "validation")
     val_x, val_bits, _, _ = make_symbols(val_h, val_ids, 200, SEED+20, paired=True)
     save_test_set(args.archive, out / "test_set.npz")
-    metadata = dict(architecture=(256,500,250,120,112) if single else ARCHITECTURE,
+    metadata = dict(architecture=architecture,
                     model_type=args.model, groups=groups, payload_bits=112,
                     loss="MSE(sigmoid(logits), bits)", optimizer="RMSprop",
                     lr=.001, alpha=.9, eps=1e-10, batch_size=256,
@@ -45,7 +48,7 @@ def main():
                     pilot_block_real=PILOT_BLOCK.real.tolist(), pilot_block_imag=PILOT_BLOCK.imag.tolist(),
                     source_commit="423775dd6e57f52ad4bc9511b60b60f99a24fdac")
     (out / "run_config.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
-    model = SingleDetector() if single else Detector()
+    model = SingleDetector() if single else Detector(architecture)
     metadata['parameter_count'] = sum(p.numel() for p in model.parameters())
     optimizer = torch.optim.RMSprop(model.parameters(), lr=.001, alpha=.9, eps=1e-10)
     best = np.full(groups, np.inf)

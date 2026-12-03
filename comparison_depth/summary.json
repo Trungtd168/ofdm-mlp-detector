@@ -1,0 +1,23 @@
+{
+  "test_identical": true,
+  "training_config_matched": true,
+  "runs_per_architecture": 1,
+  "models": [
+    {
+      "model": "DNN_7x16",
+      "parameters": 2000642,
+      "float32_bytes": 8002568,
+      "dense_macs_per_frame": 1994440,
+      "errors": 28156,
+      "bits": 392000
+    },
+    {
+      "model": "DNN_7x16_deeper",
+      "parameters": 2439892,
+      "float32_bytes": 9759568,
+      "dense_macs_per_frame": 2431940,
+      "errors": 28753,
+      "bits": 392000
+    }
+  ]
+}

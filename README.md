@@ -108,3 +108,31 @@ Hai cấu hình dùng cùng kênh, seed sinh dữ liệu, bit, pilot, nhiễu, t
 | 30 | 0,02116 | 0,27945 | 0,00066 |
 
 Lần thử này mô hình đơn giảm khoảng 85,1% tham số nhưng BER kém hơn rõ rệt. Đây là so sánh hai kiến trúc với cùng ngân sách dữ liệu và epoch, không phải cùng tổng số tham số hay cùng chi phí tính toán. Chỉ chạy một seed cho mỗi cấu hình; chưa tối ưu riêng mạng đơn. Không kết luận rằng mọi mạng 112 đầu ra đều kém. Validation MSE của mạng đơn vẫn giảm ở epoch 50, nên chưa chứng minh đã hội tụ. NumPy/PyTorch cho cùng bit trên tập test của mạng đơn, sai khác logit tối đa khoảng 9,36e-6.
+
+## Thử thêm một lớp ẩn cho bảy mạng
+
+Biến thể `grouped_deeper` dùng **7 × `256 → 500 → 250 → 250 → 120 → 16`**. So với bản gốc, thêm một lớp Dense 250 → 250 và ReLU. Số lớp ẩn tăng từ 3 lên 4, tham số tăng từ 2.000.642 lên 2.439.892 (khoảng 22%). Đầu vào, bit đầu ra, pilot và cách chọn checkpoint từng nhóm giữ cùng quy ước.
+
+```powershell
+.\.venv\Scripts\python.exe -m project_ofdm.train --model grouped_deeper
+.\.venv\Scripts\python.exe -m project_ofdm.evaluate --artifacts artifacts_deeper
+.\.venv\Scripts\python.exe -m project_ofdm.compare_models --candidate artifacts_deeper --candidate-label DNN_7x16_deeper --out comparison_depth
+```
+
+Checkpoint, trọng số, metadata và test của biến thể mới nằm ở `artifacts_deeper/`; kết quả so với bản bảy mạng gốc và LS nằm ở `comparison_depth/`. File trọng số có thêm `W5[7,16,120]`, `b5[7,16]`; các lớp trước lần lượt là 256→500, 500→250, 250→250, 250→120. Vì vậy Thành viên 2–3 phải đọc cấu hình số lớp tương ứng với từng artifact.
+
+So sánh dùng cùng 50 epoch, dữ liệu train/validation/test, thứ tự batch, seed, optimizer và loss. Khởi tạo ngẫu nhiên có cùng quy tắc nhưng thay đổi số lớp nên các trọng số không hoàn toàn trùng nhau. Thêm lớp đồng thời tăng chiều sâu và số tham số; kết quả một seed không tách riêng được hai tác động này, cũng không bảo đảm tăng độ sâu sẽ luôn giảm BER.
+
+Kết quả đo sau 50 epoch, mỗi mức SNR có 56.000 bit:
+
+| SNR (dB) | BER 7×16 gốc | BER 7×16 thêm lớp |
+| ---: | ---: | ---: |
+| 0 | 0,22795 | 0,22904 |
+| 5 | 0,11730 | 0,12189 |
+| 10 | 0,05552 | 0,05664 |
+| 15 | 0,03252 | 0,03427 |
+| 20 | 0,02648 | 0,02720 |
+| 25 | 0,02186 | 0,02246 |
+| 30 | 0,02116 | 0,02195 |
+
+Tổng lỗi trên 392.000 bit: bản gốc 28.156 lỗi, bản thêm lớp 28.753 lỗi. Thêm lớp chưa có lợi trong lần chạy này; bản gốc vẫn là mô hình mặc định. Không suy rộng thành kết luận mọi mạng sâu hơn đều kém, vì chưa chạy nhiều seed hoặc điều chỉnh lịch learning rate/ngân sách huấn luyện theo validation. NumPy và PyTorch cho cùng bit với bản thêm lớp trên toàn bộ tập test, sai khác logit tối đa khoảng 2,1e-5; năm kiểm tra hồi quy đều đạt.
