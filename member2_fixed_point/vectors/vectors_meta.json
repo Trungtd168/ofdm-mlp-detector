@@ -1,0 +1,442 @@
+{
+  "num_symbols": 16,
+  "input_words_per_symbol": 128,
+  "input_word_bits": 16,
+  "input_q_format": "Q4.12",
+  "expected_data_bits_per_symbol": 112,
+  "expected_all_bits_per_symbol": 128,
+  "vectors": [
+    {
+      "index": 0,
+      "name": "demo_h1_noiseless",
+      "category": "demo",
+      "snr_db": "inf",
+      "input_hex_line_start_1based": 1,
+      "input_hex_line_end_1based": 128,
+      "expected_line_1based": 1,
+      "neg_input_count": 55,
+      "neg_logit_count": 55,
+      "closest_zero_data_bit_idx": 5,
+      "closest_zero_data_logit_acc": -20399952,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        199309089,
+        766396564,
+        194233631,
+        1303916601
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 112,
+      "notes": "Member 1 demo_x (h=[1], noiseless). Full intermediate layer trace provided in demo_trace.txt/json."
+    },
+    {
+      "index": 1,
+      "name": "ofdm_test_snr5dB",
+      "category": "ofdm_test",
+      "snr_db": 5,
+      "input_hex_line_start_1based": 129,
+      "input_hex_line_end_1based": 256,
+      "expected_line_1based": 2,
+      "neg_input_count": 73,
+      "neg_logit_count": 60,
+      "closest_zero_data_bit_idx": 6,
+      "closest_zero_data_logit_acc": -321861,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        272135989,
+        427571354,
+        154516533,
+        1073394634
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 94,
+      "notes": "Real OFDM symbol from test file H_dataset/301.txt at SNR=5 dB."
+    },
+    {
+      "index": 2,
+      "name": "ofdm_test_snr10dB",
+      "category": "ofdm_test",
+      "snr_db": 10,
+      "input_hex_line_start_1based": 257,
+      "input_hex_line_end_1based": 384,
+      "expected_line_1based": 3,
+      "neg_input_count": 71,
+      "neg_logit_count": 58,
+      "closest_zero_data_bit_idx": 98,
+      "closest_zero_data_logit_acc": 449060,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        311221567,
+        605987446,
+        235501080,
+        1497495536
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 110,
+      "notes": "Real OFDM symbol from test file H_dataset/306.txt at SNR=10 dB."
+    },
+    {
+      "index": 3,
+      "name": "ofdm_test_snr15dB",
+      "category": "ofdm_test",
+      "snr_db": 15,
+      "input_hex_line_start_1based": 385,
+      "input_hex_line_end_1based": 512,
+      "expected_line_1based": 4,
+      "neg_input_count": 65,
+      "neg_logit_count": 63,
+      "closest_zero_data_bit_idx": 48,
+      "closest_zero_data_logit_acc": -36717,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        181629635,
+        414362014,
+        182699657,
+        1383673248
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 106,
+      "notes": "Real OFDM symbol from test file H_dataset/311.txt at SNR=15 dB."
+    },
+    {
+      "index": 4,
+      "name": "ofdm_test_snr20dB",
+      "category": "ofdm_test",
+      "snr_db": 20,
+      "input_hex_line_start_1based": 513,
+      "input_hex_line_end_1based": 640,
+      "expected_line_1based": 5,
+      "neg_input_count": 60,
+      "neg_logit_count": 64,
+      "closest_zero_data_bit_idx": 20,
+      "closest_zero_data_logit_acc": 279801,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        213735650,
+        397501543,
+        154417386,
+        1081998696
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 112,
+      "notes": "Real OFDM symbol from test file H_dataset/316.txt at SNR=20 dB."
+    },
+    {
+      "index": 5,
+      "name": "ofdm_test_snr25dB",
+      "category": "ofdm_test",
+      "snr_db": 25,
+      "input_hex_line_start_1based": 641,
+      "input_hex_line_end_1based": 768,
+      "expected_line_1based": 6,
+      "neg_input_count": 69,
+      "neg_logit_count": 60,
+      "closest_zero_data_bit_idx": 21,
+      "closest_zero_data_logit_acc": -1008399,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        432328247,
+        963235006,
+        354158436,
+        2857692763
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 110,
+      "notes": "Real OFDM symbol from test file H_dataset/321.txt at SNR=25 dB."
+    },
+    {
+      "index": 6,
+      "name": "regression_all_negative_inputs",
+      "category": "negative",
+      "snr_db": null,
+      "input_hex_line_start_1based": 769,
+      "input_hex_line_end_1based": 896,
+      "expected_line_1based": 7,
+      "neg_input_count": 128,
+      "neg_logit_count": 75,
+      "closest_zero_data_bit_idx": 20,
+      "closest_zero_data_logit_acc": -451564,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        160738192,
+        311706905,
+        112042394,
+        826524518
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "All 128 inputs strictly negative; stresses two's-complement sign extension and negative MACs."
+    },
+    {
+      "index": 7,
+      "name": "regression_int16_min_max_corner",
+      "category": "negative_corner",
+      "snr_db": null,
+      "input_hex_line_start_1based": 897,
+      "input_hex_line_end_1based": 1024,
+      "expected_line_1based": 8,
+      "neg_input_count": 96,
+      "neg_logit_count": 64,
+      "closest_zero_data_bit_idx": 109,
+      "closest_zero_data_logit_acc": 133324,
+      "saturation_counts_L0_L1_L2": [
+        2,
+        5,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        1227322561,
+        3142101927,
+        831951814,
+        6177547809
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "Includes exact int16 extremes -32768 (0x8000), -1 (0xFFFF), +1 (0x0001), +32767 (0x7FFF)."
+    },
+    {
+      "index": 8,
+      "name": "regression_near_zero_positive",
+      "category": "near_threshold",
+      "snr_db": 5,
+      "input_hex_line_start_1based": 1025,
+      "input_hex_line_end_1based": 1152,
+      "expected_line_1based": 9,
+      "neg_input_count": 64,
+      "neg_logit_count": 64,
+      "closest_zero_data_bit_idx": 5,
+      "closest_zero_data_logit_acc": 2642,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        318648685,
+        622398627,
+        239848998,
+        1906679859
+      ],
+      "match_vs_float_112": 111,
+      "match_vs_tx_112": 92,
+      "notes": "Real 5 dB OFDM frame with razor-thin non-negative logit acc=2642 (>= 0 -> bit 1)."
+    },
+    {
+      "index": 9,
+      "name": "regression_near_zero_negative",
+      "category": "near_threshold",
+      "snr_db": 5,
+      "input_hex_line_start_1based": 1153,
+      "input_hex_line_end_1based": 1280,
+      "expected_line_1based": 10,
+      "neg_input_count": 58,
+      "neg_logit_count": 65,
+      "closest_zero_data_bit_idx": 91,
+      "closest_zero_data_logit_acc": -561,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        360203819,
+        722698903,
+        299937583,
+        1723445776
+      ],
+      "match_vs_float_112": 111,
+      "match_vs_tx_112": 81,
+      "notes": "Real 5 dB OFDM frame with razor-thin negative logit acc=-561 (< 0 -> bit 0)."
+    },
+    {
+      "index": 10,
+      "name": "regression_near_zero_both_sides",
+      "category": "near_threshold",
+      "snr_db": 5,
+      "input_hex_line_start_1based": 1281,
+      "input_hex_line_end_1based": 1408,
+      "expected_line_1based": 11,
+      "neg_input_count": 62,
+      "neg_logit_count": 71,
+      "closest_zero_data_bit_idx": 76,
+      "closest_zero_data_logit_acc": 21324,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        110208244,
+        261443960,
+        105774586,
+        571227298
+      ],
+      "match_vs_float_112": 112,
+      "match_vs_tx_112": 90,
+      "notes": "Real 5 dB OFDM frame containing very small positive AND very small negative logits simultaneously."
+    },
+    {
+      "index": 11,
+      "name": "regression_saturation_scaled_ofdm",
+      "category": "saturation",
+      "snr_db": null,
+      "input_hex_line_start_1based": 1409,
+      "input_hex_line_end_1based": 1536,
+      "expected_line_1based": 12,
+      "neg_input_count": 56,
+      "neg_logit_count": 61,
+      "closest_zero_data_bit_idx": 90,
+      "closest_zero_data_logit_acc": -9224139,
+      "saturation_counts_L0_L1_L2": [
+        3,
+        6,
+        1
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        1412135698,
+        2952232373,
+        1112620181,
+        7689721703
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "6x amplified OFDM input triggering input clipping AND hidden-layer saturation to +32767 (0x7FFF)."
+    },
+    {
+      "index": 12,
+      "name": "regression_saturation_max_aligned",
+      "category": "saturation",
+      "snr_db": null,
+      "input_hex_line_start_1based": 1537,
+      "input_hex_line_end_1based": 1664,
+      "expected_line_1based": 13,
+      "neg_input_count": 75,
+      "neg_logit_count": 69,
+      "closest_zero_data_bit_idx": 60,
+      "closest_zero_data_logit_acc": -1776866,
+      "saturation_counts_L0_L1_L2": [
+        27,
+        77,
+        1
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        3510075198,
+        6310968266,
+        1255837053,
+        7543723029
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "Max-amplitude (+/-32767/-32768) input aligned to W0[0] signs to guarantee heavy L0/L1/L2 saturation."
+    },
+    {
+      "index": 13,
+      "name": "regression_saturation_alternating",
+      "category": "saturation",
+      "snr_db": null,
+      "input_hex_line_start_1based": 1665,
+      "input_hex_line_end_1based": 1792,
+      "expected_line_1based": 14,
+      "neg_input_count": 64,
+      "neg_logit_count": 61,
+      "closest_zero_data_bit_idx": 2,
+      "closest_zero_data_logit_acc": 1734534,
+      "saturation_counts_L0_L1_L2": [
+        10,
+        43,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        2169576316,
+        4293992166,
+        1210500123,
+        7258251767
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "Alternating +28000/-28000 pattern exercising saturation clamp and ReLU zeroing simultaneously."
+    },
+    {
+      "index": 14,
+      "name": "regression_all_zero_bias_check",
+      "category": "sanity",
+      "snr_db": null,
+      "input_hex_line_start_1based": 1793,
+      "input_hex_line_end_1based": 1920,
+      "expected_line_1based": 15,
+      "neg_input_count": 0,
+      "neg_logit_count": 63,
+      "closest_zero_data_bit_idx": 8,
+      "closest_zero_data_logit_acc": -11869,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        45270324,
+        98533781,
+        45595810,
+        42929269
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "All 128 I/Q inputs = 0x0000; verifies bias ROM loading, shift/rounding, and ReLU with zero MAC terms."
+    },
+    {
+      "index": 15,
+      "name": "regression_asymmetric_ramp_order",
+      "category": "index_order",
+      "snr_db": null,
+      "input_hex_line_start_1based": 1921,
+      "input_hex_line_end_1based": 2048,
+      "expected_line_1based": 16,
+      "neg_input_count": 64,
+      "neg_logit_count": 60,
+      "closest_zero_data_bit_idx": 58,
+      "closest_zero_data_logit_acc": 130974,
+      "saturation_counts_L0_L1_L2": [
+        0,
+        0,
+        0
+      ],
+      "max_abs_acc_L0_L1_L2_L3": [
+        212999834,
+        451796694,
+        187669474,
+        1372155324
+      ],
+      "match_vs_float_112": null,
+      "match_vs_tx_112": null,
+      "notes": "Strictly increasing signed ramp -4096..+4032; catches any input/ROM/branch indexing bug in VHDL."
+    }
+  ]
+}

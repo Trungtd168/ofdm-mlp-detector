@@ -1,0 +1,442 @@
+{
+  "encoding": "signed two's complement uppercase hex, 1 word per line, no header",
+  "total_weight_words": 566400,
+  "total_bias_words": 1992,
+  "roms": [
+    {
+      "layer_index": 0,
+      "layer_name": "L0_shared_128x600",
+      "kind": "weight",
+      "filename": "w0_rom.hex",
+      "shape": [
+        600,
+        128
+      ],
+      "depth": 76800,
+      "word_bits": 16,
+      "hex_digits": 4,
+      "q_format": "Q2.14",
+      "addressing": "addr = out_neuron * fan_in + in_idx",
+      "sha256": "c3f335191b3606491619b1e1bf3073b6256105c67414975914f58b9e2a2df6e9"
+    },
+    {
+      "layer_index": 0,
+      "layer_name": "L0_shared_128x600",
+      "kind": "bias",
+      "filename": "b0_rom.hex",
+      "shape": [
+        600
+      ],
+      "depth": 600,
+      "word_bits": 32,
+      "hex_digits": 8,
+      "q_format": "Q6.26",
+      "addressing": "addr = out_neuron",
+      "sha256": "22c77d744261a2bfa152d3a83deb7a6c135600f233bace0467e01cbeaff30635"
+    },
+    {
+      "layer_index": 1,
+      "layer_name": "L1_shared_600x304",
+      "kind": "weight",
+      "filename": "w1_rom.hex",
+      "shape": [
+        304,
+        600
+      ],
+      "depth": 182400,
+      "word_bits": 16,
+      "hex_digits": 4,
+      "q_format": "Q2.14",
+      "addressing": "addr = out_neuron * fan_in + in_idx",
+      "sha256": "278b1611362dc1465412827c03fa8d65a745f622e1f35f8848ad558e30256336"
+    },
+    {
+      "layer_index": 1,
+      "layer_name": "L1_shared_600x304",
+      "kind": "bias",
+      "filename": "b1_rom.hex",
+      "shape": [
+        304
+      ],
+      "depth": 304,
+      "word_bits": 32,
+      "hex_digits": 8,
+      "q_format": "Q7.25",
+      "addressing": "addr = out_neuron",
+      "sha256": "f04c309818832c1d500728adc9c569568e1e8917b28aa31b6bb333e0a2297368"
+    },
+    {
+      "layer_index": 2,
+      "layer_name": "L2_branch8_304x120",
+      "kind": "weight",
+      "filename": "w2_rom.hex",
+      "shape": [
+        8,
+        120,
+        304
+      ],
+      "depth": 291840,
+      "word_bits": 16,
+      "hex_digits": 4,
+      "q_format": "Q3.13",
+      "addressing": "addr = (branch * fan_out + out_neuron) * fan_in + in_idx",
+      "sha256": "e51722522e72a2d116f6c5f7a11b186af2d8c103714ff8f68984b9b1be42e17f"
+    },
+    {
+      "layer_index": 2,
+      "layer_name": "L2_branch8_304x120",
+      "kind": "bias",
+      "filename": "b2_rom.hex",
+      "shape": [
+        8,
+        1,
+        120
+      ],
+      "depth": 960,
+      "word_bits": 32,
+      "hex_digits": 8,
+      "q_format": "Q10.22",
+      "addressing": "addr = branch * fan_out + out_neuron",
+      "sha256": "d0449c258609d82496bac849656d6755f34bcc1bc988120883a1dead762cdc06"
+    },
+    {
+      "layer_index": 3,
+      "layer_name": "L3_branch8_120x16",
+      "kind": "weight",
+      "filename": "w3_rom.hex",
+      "shape": [
+        8,
+        16,
+        120
+      ],
+      "depth": 15360,
+      "word_bits": 16,
+      "hex_digits": 4,
+      "q_format": "Q1.15",
+      "addressing": "addr = (branch * fan_out + out_neuron) * fan_in + in_idx",
+      "sha256": "7de43531722b37a3045fc0dc7c6cca75045b149f51276b06b52007df71562704"
+    },
+    {
+      "layer_index": 3,
+      "layer_name": "L3_branch8_120x16",
+      "kind": "bias",
+      "filename": "b3_rom.hex",
+      "shape": [
+        8,
+        1,
+        16
+      ],
+      "depth": 128,
+      "word_bits": 32,
+      "hex_digits": 8,
+      "q_format": "Q10.22",
+      "addressing": "addr = branch * fan_out + out_neuron",
+      "sha256": "acd218f4c6944f89f464171e54d9f855e483437a6e28e95d5f1ed937d2d3dfe9"
+    }
+  ],
+  "quantization_params": {
+    "source_checkpoint": "C:\\VHDL_Project\\ofdm-mlp-detector\\results\\paper_float_updates.npz",
+    "source_model_name": "paper_float_updates",
+    "source_doi": "10.1145/3494049",
+    "architecture": [
+      128,
+      600,
+      304,
+      120,
+      16
+    ],
+    "branches": 8,
+    "shared_layers": 2,
+    "fft_size": 64,
+    "cp_length": 16,
+    "output_bits": 128,
+    "payload_bits": 112,
+    "pilot_bits": [
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        0
+      ],
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        1
+      ]
+    ],
+    "input_order": "FFT real/imag interleaved per bin",
+    "arithmetic_conventions": {
+      "representation": "signed two's complement",
+      "input_bits": 16,
+      "input_frac_bits": 12,
+      "input_q_format": "Q4.12",
+      "activation_bits": 16,
+      "weight_bits": 16,
+      "bias_bits": 32,
+      "accumulator_bits": 48,
+      "mac_order": "acc = resize(b_acc, 48); for j in 0..fan_in-1: acc += resize(a_in[j] * w[j], 48)",
+      "rounding": "round_half_up_pos_inf: (acc + 2^(S-1)) >> S (matches VHDL numeric_std.shift_right(acc + 2^(S-1), S))",
+      "relu": "max(rounded, 0)",
+      "saturation": "clamp to [0, 32767] after ReLU (input clamp to [-32768, 32767])",
+      "decision": "logit_bit = 1 if acc_L3 >= 0 else 0 (i.e. not acc_L3(47) in VHDL)",
+      "data_bit_extraction": "Drop 8 pilot bins (bin % 8 == 0, i.e. local outputs 0 and 1 of each 16-output branch), keeping 14 data bits x 8 branches = 112 bits",
+      "activation_headroom_margin": 1.25
+    },
+    "calibration_stats": {
+      "calibration_frames": 15360,
+      "calibration_file_range": [
+        1,
+        300
+      ],
+      "calibration_files_sampled": 60,
+      "calibration_snr_db": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25
+      ],
+      "input_x": {
+        "min": -4.59860372543335,
+        "max": 4.571437358856201,
+        "abs_max": 4.59860372543335,
+        "abs_p99": 1.9247249364852905,
+        "abs_p99_9": 2.526263952255249,
+        "abs_p99_99": 3.1187937259674072
+      },
+      "after_L0_relu": {
+        "min": 0.0,
+        "max": 11.940832138061523,
+        "abs_max": 11.940832138061523,
+        "abs_p99": 2.650768756866455,
+        "abs_p99_9": 4.32435417175293,
+        "abs_p99_99": 5.9984259605407715
+      },
+      "after_L1_relu": {
+        "min": 0.0,
+        "max": 45.6042366027832,
+        "abs_max": 45.6042366027832,
+        "abs_p99": 15.518328666687012,
+        "abs_p99_9": 22.10150718688965,
+        "abs_p99_99": 28.68471908569336
+      },
+      "after_L2_relu": {
+        "min": 0.0,
+        "max": 118.25582885742188,
+        "abs_max": 118.25582885742188,
+        "abs_p99": 38.676998138427734,
+        "abs_p99_9": 56.48795700073242,
+        "abs_p99_99": 72.39470672607422
+      },
+      "L3_logits": {
+        "min": -944.22265625,
+        "max": 896.3284301757812,
+        "abs_max": 944.22265625,
+        "abs_p99": 388.3631286621094,
+        "abs_p99_9": 545.9965209960938,
+        "abs_p99_99": 674.9906005859375
+      }
+    },
+    "layers": [
+      {
+        "layer_index": 0,
+        "name": "L0_shared_128x600",
+        "branches": 1,
+        "fan_in": 128,
+        "fan_out": 600,
+        "weight_shape": [
+          600,
+          128
+        ],
+        "bias_shape": [
+          600
+        ],
+        "weight_bits": 16,
+        "weight_frac_bits": 14,
+        "weight_q_format": "Q2.14",
+        "weight_float_abs_max": 1.383080244064331,
+        "weight_int_min": -22025,
+        "weight_int_max": 22660,
+        "input_bits": 16,
+        "input_frac_bits": 12,
+        "input_q_format": "Q4.12",
+        "bias_bits": 32,
+        "bias_frac_bits": 26,
+        "bias_q_format": "Q6.26",
+        "bias_float_abs_max": 0.6745803952217102,
+        "bias_int_min": -25948170,
+        "bias_int_max": 45270324,
+        "acc_frac_bits": 26,
+        "acc_min_bits_overflow_free": 39,
+        "acc_hw_bits": 48,
+        "right_shift": 15,
+        "round_offset": 16384,
+        "has_relu": true,
+        "output_bits": 16,
+        "output_frac_bits": 11,
+        "output_q_format": "Q5.11",
+        "decision_rule": "none (hidden ReLU + sat)"
+      },
+      {
+        "layer_index": 1,
+        "name": "L1_shared_600x304",
+        "branches": 1,
+        "fan_in": 600,
+        "fan_out": 304,
+        "weight_shape": [
+          304,
+          600
+        ],
+        "bias_shape": [
+          304
+        ],
+        "weight_bits": 16,
+        "weight_frac_bits": 14,
+        "weight_q_format": "Q2.14",
+        "weight_float_abs_max": 1.638658881187439,
+        "weight_int_min": -17463,
+        "weight_int_max": 26848,
+        "input_bits": 16,
+        "input_frac_bits": 11,
+        "input_q_format": "Q5.11",
+        "bias_bits": 32,
+        "bias_frac_bits": 25,
+        "bias_q_format": "Q7.25",
+        "bias_float_abs_max": 0.15097646415233612,
+        "bias_int_min": -3606678,
+        "bias_int_max": 5065930,
+        "acc_frac_bits": 25,
+        "acc_min_bits_overflow_free": 41,
+        "acc_hw_bits": 48,
+        "right_shift": 16,
+        "round_offset": 32768,
+        "has_relu": true,
+        "output_bits": 16,
+        "output_frac_bits": 9,
+        "output_q_format": "Q7.9",
+        "decision_rule": "none (hidden ReLU + sat)"
+      },
+      {
+        "layer_index": 2,
+        "name": "L2_branch8_304x120",
+        "branches": 8,
+        "fan_in": 304,
+        "fan_out": 120,
+        "weight_shape": [
+          8,
+          120,
+          304
+        ],
+        "bias_shape": [
+          8,
+          1,
+          120
+        ],
+        "weight_bits": 16,
+        "weight_frac_bits": 13,
+        "weight_q_format": "Q3.13",
+        "weight_float_abs_max": 2.0175180435180664,
+        "weight_int_min": -16528,
+        "weight_int_max": 11928,
+        "input_bits": 16,
+        "input_frac_bits": 9,
+        "input_q_format": "Q7.9",
+        "bias_bits": 32,
+        "bias_frac_bits": 22,
+        "bias_q_format": "Q10.22",
+        "bias_float_abs_max": 0.29419201612472534,
+        "bias_int_min": -284416,
+        "bias_int_max": 1233931,
+        "acc_frac_bits": 22,
+        "acc_min_bits_overflow_free": 40,
+        "acc_hw_bits": 48,
+        "right_shift": 15,
+        "round_offset": 16384,
+        "has_relu": true,
+        "output_bits": 16,
+        "output_frac_bits": 7,
+        "output_q_format": "Q9.7",
+        "decision_rule": "none (hidden ReLU + sat)"
+      },
+      {
+        "layer_index": 3,
+        "name": "L3_branch8_120x16",
+        "branches": 8,
+        "fan_in": 120,
+        "fan_out": 16,
+        "weight_shape": [
+          8,
+          16,
+          120
+        ],
+        "bias_shape": [
+          8,
+          1,
+          16
+        ],
+        "weight_bits": 16,
+        "weight_frac_bits": 15,
+        "weight_q_format": "Q1.15",
+        "weight_float_abs_max": 0.8470208644866943,
+        "weight_int_min": -27755,
+        "weight_int_max": 27229,
+        "input_bits": 16,
+        "input_frac_bits": 7,
+        "input_q_format": "Q9.7",
+        "bias_bits": 32,
+        "bias_frac_bits": 22,
+        "bias_q_format": "Q10.22",
+        "bias_float_abs_max": 1.1270174980163574,
+        "bias_int_min": -4727054,
+        "bias_int_max": 4627884,
+        "acc_frac_bits": 22,
+        "acc_min_bits_overflow_free": 38,
+        "acc_hw_bits": 48,
+        "right_shift": 0,
+        "round_offset": 0,
+        "has_relu": false,
+        "output_bits": 48,
+        "output_frac_bits": 22,
+        "output_q_format": "Q26.22",
+        "decision_rule": "bit = 1 iff acc >= 0 (MSB == 0)"
+      }
+    ]
+  }
+}
