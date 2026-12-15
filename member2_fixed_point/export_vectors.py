@@ -1,6 +1,6 @@
-"""Member 2 - ROM & VHDL Test/Regression Vector Exporter (export_vectors.py).
+"""Member 2 - ROM & Verilog Test/Regression Vector Exporter (export_vectors.py).
 
-Exports the complete handover dataset for Member 3 (VHDL RTL & Vivado XSim):
+Exports the complete handover dataset for Member 3 (Verilog RTL & Vivado XSim):
   1. `rom/`:
      - w0_rom.hex .. w3_rom.hex (signed 16-bit two's-complement hex, 1 word/line)
      - b0_rom.hex .. b3_rom.hex (signed 32-bit two's-complement hex, 1 word/line)
@@ -345,7 +345,7 @@ def build_test_and_regression_vectors(det, float_npz, archive_path):
         name="regression_asymmetric_ramp_order",
         category="index_order",
         x_q=xq_ramp,
-        notes="Strictly increasing signed ramp -4096..+4032; catches any input/ROM/branch indexing bug in VHDL.",
+        notes="Strictly increasing signed ramp -4096..+4032; catches any input/ROM/branch indexing bug in Verilog.",
     )
 
     return vectors
@@ -462,7 +462,7 @@ def export_vectors_and_trace(det, vectors, vec_dir, float_demo_logits):
     txt = []
     txt.append("================================================================================")
     txt.append("DEMO SYMBOL (Symbol 0: demo_h1_noiseless) - LAYER-BY-LAYER FIXED-POINT TRACE")
-    txt.append("Use this file to pinpoint the exact layer/branch/neuron if VHDL testbench fails.")
+    txt.append("Use this file to pinpoint the exact layer/branch/neuron if Verilog testbench fails.")
     txt.append("================================================================================")
     txt.append("")
     txt.append("[INPUT x_q] (128 x signed 16-bit Q4.12, interleaved Re(Y_k), Im(Y_k))")
@@ -546,7 +546,7 @@ def main():
         if (base_dir.parent / "results").exists()
         else Path(r"C:\VHDL_Project\ofdm-mlp-detector")
     )
-    parser = argparse.ArgumentParser(description="Export VHDL ROM hex files and test/regression vectors.")
+    parser = argparse.ArgumentParser(description="Export Verilog ROM hex files and test/regression vectors.")
     parser.add_argument(
         "--quantized",
         default=str(base_dir / "artifacts" / "quantized_model.npz"),

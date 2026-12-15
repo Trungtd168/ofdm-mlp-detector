@@ -3,3 +3,31 @@ __pycache__/
 *.py[cod]
 data/
 work/
+
+# Local Python environments and caches
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local document generators
+/member2_fixed_point/build_architecture_diagram.py
+/member2_fixed_point/build_slides.py
+/member2_fixed_point/build_theory_guide.py
+/member2_fixed_point/build_word_report.py
+
+# Vivado temporary files
+.Xil/
+xsim.dir/
+*.jou
+*.log
+*.wdb
+*.str
+*.backup.*
+
+# Office lock files and OS metadata
+~$*
+Thumbs.db
+.DS_Store

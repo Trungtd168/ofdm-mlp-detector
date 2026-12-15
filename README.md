@@ -1,4 +1,9 @@
-# OFDM DNN và LS
+# Bộ phát hiện bit OFDM bằng MLP trên FPGA
+
+Bắt đầu với [tổng quan ba phần](docs/TONG_QUAN_DU_AN.md), [kết quả](docs/KET_QUA_THUC_NGHIEM.md), [kịch bản thuyết trình](docs/HUONG_DAN_THUYET_TRINH.md) và [câu hỏi bảo vệ](docs/CAU_HOI_BAO_VE.md). Phần dưới trình bày thí nghiệm Python của thành viên 1.
+## OFDM DNN và LS
+
+**Môn VHDL** dùng [RTL Verilog và testbench XSim](member3_verilog/README.md). Từ thư mục này chạy `.\member3_verilog\scripts\run.ps1 sim` để kiểm tra 16 symbol.
 
 Phần Python của Thành viên 1: mô phỏng OFDM, huấn luyện DNN float và đo BER với LS. Mỗi thí nghiệm có **một file cấu hình JSON** và **một file kết quả NPZ cùng tên**.
 

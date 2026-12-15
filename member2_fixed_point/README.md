@@ -1,4 +1,4 @@
-# Phần việc Thành viên 2 (Thành) — Lượng tử hóa Fixed-Point & Vector chuẩn cho VHDL
+# Phần việc Thành viên 2 (Thành) — Lượng tử hóa Fixed-Point & Vector chuẩn cho Verilog
 
 Thư mục này chứa toàn bộ mã nguồn Python, đặc tả số học, tệp ROM hex bù hai, vector kiểm thử/hồi quy và báo cáo BER fixed-point của **Thành viên 2 (Thành)**, được xây dựng trực tiếp từ kết quả tốt nhất của **Thành viên 1 (Trung)** (`../ofdm-mlp-detector/results/paper_float_updates.npz`, kiến trúc Hình 2 của Brennsteiner và cộng sự — `128 → 600 → 304 → 8 × (120 → 16)`).
 
@@ -12,7 +12,7 @@ member2_fixed_point/
 ├── export_vectors.py        # Xuất 8 tệp ROM hex, 16 vector kiểm thử/hồi quy và demo_trace.txt/json
 ├── evaluate_fixed.py        # Đánh giá BER Fixed-Point 16-bit vs Float32 vs LS trên tập test (301–400)
 ├── verify_handover.py       # Bộ kiểm chứng tự động "Điều kiện đạt" (đọc lại ROM & vector phải khớp 100%)
-├── fixed_point_spec.md      # Đặc tả số học chi tiết cho Thành viên 3 (VHDL RTL & Vivado XSim)
+├── fixed_point_spec.md      # Đặc tả số học chi tiết cho Thành viên 3 (Verilog RTL & Vivado XSim)
 ├── artifacts/
 │   ├── quantization_params.json
 │   └── quantized_model.npz
@@ -77,4 +77,4 @@ python evaluate_fixed.py --per-file 500
 python verify_handover.py
 ```
 
-Đọc chi tiết đặc tả cho thiết kế VHDL tại [`fixed_point_spec.md`](fixed_point_spec.md).
+Đọc chi tiết đặc tả cho thiết kế Verilog tại [`fixed_point_spec.md`](fixed_point_spec.md).

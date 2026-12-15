@@ -1,6 +1,6 @@
-# Đặc tả số học Fixed-Point & Giao diện Bàn giao cho VHDL (Thành viên 2 → Thành viên 3)
+# Đặc tả số học Fixed-Point & Giao diện Bàn giao cho Verilog (Thành viên 2 → Thành viên 3)
 
-Tài liệu này quy định đầy đủ biểu diễn số học fixed-point, thứ tự phép tính MAC/làm tròn/bão hòa/ReLU, cấu trúc tệp ROM, định dạng vector kiểm thử và giao thức nạp symbol giữa **Thành viên 2 (Thành — Lượng tử hóa & mô hình Python số nguyên)** và **Thành viên 3 (Phúc — Thiết kế RTL VHDL, mô phỏng Vivado XSim & tổng hợp FPGA)**.
+Tài liệu này quy định đầy đủ biểu diễn số học fixed-point, thứ tự phép tính MAC/làm tròn/bão hòa/ReLU, cấu trúc tệp ROM, định dạng vector kiểm thử và giao thức nạp symbol giữa **Thành viên 2 (Thành — Lượng tử hóa & mô hình Python số nguyên)** và **Thành viên 3 (Phúc — Thiết kế RTL Verilog, mô phỏng Vivado XSim & tổng hợp FPGA)**.
 
 ---
 
@@ -22,10 +22,9 @@ Dựa trên kết quả cuối cùng của Thành viên 1 (`ofdm-mlp-detector/re
 - **Trích xuất 112 bit dữ liệu từ 128 đầu ra mạng**:
   - 8 nhánh tạo thành 128 đầu ra toàn cục `out[g]` với `g = branch * 16 + local_idx` (`branch ∈ 0..7`, `local_idx ∈ 0..15`), tương ứng `bin = g // 2` (`I` khi `g` chẵn, `Q` khi `g` lẻ).
   - Trong **mỗi nhánh** `branch ∈ 0..7`, **2 đầu ra đầu tiên (`local_idx = 0, 1`) là bit pilot** (ứng với bin `8 * branch`), còn **14 đầu ra tiếp theo (`local_idx = 2..15`) là 14 bit dữ liệu**.
-  - Do đó, 112 bit dữ liệu đầu ra `data_bits[0..111]` có ánh xạ trực tiếp cực kỳ đơn giản trong VHDL:
-    ```vhdl
-    -- Với branch = 0..7, local_idx = 2..15:
-    data_bit_idx := branch * 14 + (local_idx - 2);  -- chạy đúng từ 0 đến 111
+  - Do đó, 112 bit dữ liệu đầu ra `data_bits[0..111]` có ánh xạ trực tiếp cực kỳ đơn giản trong Verilog:
+    ```verilog
+    assign data_bits[14*k +: 14] = bits[16*k+2 +: 14];
     ```
   - Lưu ý: RTL có thể chỉ cần tính và xuất trực tiếp 14 neuron `local_idx = 2..15` ở Layer 3 (bỏ qua 2 neuron pilot mỗi nhánh để tiết kiệm `16 × 120 = 1.920` MAC), hoặc tính đủ 16 neuron rồi lọc `local_idx >= 2`. Tệp ROM `w3_rom.hex` và `b3_rom.hex` chứa đủ cả 16 neuron/nhánh để tương thích cả hai cách.
 
@@ -51,7 +50,7 @@ $$x_{\text{real}} = x_{\text{int}} \cdot 2^{-f}, \quad x_{\text{int}} \in \left[
 | **L2** (`8 × 304 → 120`) | `Q7.9` (`f=9`) | `Q3.13` (`f=13`) | `Q10.22` (`f=22`) | `22` | `40 bit` | **`48 bit` signed** | **`15`** | `16384` (`0x4000`) | `Q9.7` (`16b`, ReLU) |
 | **L3** (`8 × 120 → 16`) | `Q9.7` (`f=7`) | `Q1.15` (`f=15`) | `Q10.22` (`f=22`) | `22` | `38 bit` | **`48 bit` signed** | **`0`** | `0` | **`Q26.22` (`48b`, lấy dấu)** |
 
-> **Ghi chú thiết kế FPGA**: Bộ tích lũy thống nhất **signed 48-bit (`signed(47 downto 0)`)** vừa đảm bảo **0% khả năng tràn số** cho mọi đầu vào 16-bit hợp lệ (biên toán học xấu nhất qua cả 4 lớp là 41 bit, thực đo trên 250.000 symbol chỉ đạt tối đa 34 bit), vừa khớp **1:1 với thanh ghi tích lũy 48-bit chuẩn của DSP48E1/DSP48E2 trên FPGA Xilinx/AMD Vivado**.
+> **Ghi chú thiết kế FPGA**: Bộ tích lũy thống nhất **signed 48-bit (`signed [47:0]`)** vừa đảm bảo **0% khả năng tràn số** cho mọi đầu vào 16-bit hợp lệ (biên toán học xấu nhất qua cả 4 lớp là 41 bit, thực đo trên 250.000 symbol chỉ đạt tối đa 34 bit), vừa khớp **1:1 với thanh ghi tích lũy 48-bit chuẩn của DSP48E1/DSP48E2 trên FPGA Xilinx/AMD Vivado**.
 
 ### 2.3. Thống kê dải giá trị hiệu chuẩn (15.360 khung validation, `H_dataset/1..300`)
 
@@ -67,28 +66,27 @@ $$x_{\text{real}} = x_{\text{int}} \cdot 2^{-f}, \quad x_{\text{int}} \in \left[
 
 ## 3. Quy tắc số học chi tiết cho từng bước MAC → Làm tròn → ReLU → Bão hòa → Quyết định
 
-Để mô phỏng VHDL khớp **100% từng bit (bit-exact)** với `fixed_model.py`, RTL phải thực hiện đúng các quy tắc sau:
+Để mô phỏng Verilog khớp **100% từng bit (bit-exact)** với `fixed_model.py`, RTL phải thực hiện đúng các quy tắc sau:
 
 ### Bước 1 — Khởi tạo bộ tích lũy bằng Bias
 Mở rộng dấu (sign-extend) giá trị bias 32-bit từ Bias ROM lên 48-bit có dấu:
-```vhdl
-acc := resize(bias_s32, 48);
+```verilog
+acc <= bias; // signed [31:0] sang signed [47:0]
 ```
 
 ### Bước 2 — Vòng lặp MAC tuần tự (`j = 0` đến `fan_in - 1`)
 Nhân signed 16-bit × signed 16-bit tạo tích exact signed 32-bit, mở rộng dấu lên 48-bit rồi cộng dồn vào `acc`:
-```vhdl
-prod_s32 := a_in_s16 * w_s16;            -- signed(31 downto 0)
-acc      := acc + resize(prod_s32, 48);  -- signed(47 downto 0), không bao giờ tràn
+```verilog
+product <= xdelay * weight; // signed [31:0]
+acc <= acc + product; // cộng tích đã đăng ký ở chu kỳ trước
 ```
 
 ### Bước 3 — Làm tròn và dịch phải số học (cho lớp ẩn L0, L1, L2)
 - **Quy tắc làm tròn**: **Round-Half-Up về phía $+\infty$ (asymmetric round-half-up)**: cộng hằng số `2^(S-1)` rồi dịch phải số học `S` bit (giữ bit dấu — arithmetic right shift).
-- **Công thức toán học & VHDL** (khớp tuyệt đối từng bit với toán tử `>>` trên số nguyên có dấu của Python!):
-  ```vhdl
-  -- Với S = 15 (L0, L2) thì ROUND_CONST = to_signed(16384, 48)
-  -- Với S = 16 (L1)     thì ROUND_CONST = to_signed(32768, 48)
-  rounded := shift_right(acc + ROUND_CONST, S);
+- **Công thức toán học & Verilog** (khớp tuyệt đối từng bit với toán tử `>>` trên số nguyên có dấu của Python!):
+  ```verilog
+  rounded = acc >>> S;
+  if (acc[S-1]) rounded = rounded + 1;
   ```
 - **Xử lý số âm và điểm giữa (`0.5`) — Ví dụ minh họa với `S = 2` (`2^S = 4`, `ROUND_CONST = 2`)**:
   - `+5` (`+1,25`): `shift_right(5 + 2, 2) = shift_right(7, 2) = +1`
@@ -96,33 +94,27 @@ acc      := acc + resize(prod_s32, 48);  -- signed(47 downto 0), không bao gi�
   - `-5` (`-1,25`): `shift_right(-5 + 2, 2) = shift_right(-3, 2) = -1`
   - `-6` (`-1,50`, điểm giữa âm): `shift_right(-6 + 2, 2) = shift_right(-4, 2) = -1` (làm tròn về `+\infty`)
   - `-7` (`-1,75`): `shift_right(-7 + 2, 2) = shift_right(-5, 2) = -2`
-  - Lưu ý quan trọng: vì `ieee.numeric_std.shift_right` trên kiểu `signed` là dịch phải số học (chia lấy phần nguyên sàn $\lfloor x / 2^S \rfloor$), biểu thức `shift_right(acc + 2^(S-1), S)` **không cần nhánh `if acc < 0`** mà vẫn khớp 100% với Python `(acc + (1 << (S - 1))) >> S`!
+  - Trong các ví dụ trên, shift_right là phép dịch phải số học `>>>` với toán hạng trái có dấu.
 
 ### Bước 4 — ReLU và Bão hòa về Signed 16-bit (cho lớp ẩn L0, L1, L2)
-```vhdl
-if rounded < 0 then
-    act_out_s16 := to_signed(0, 16);        -- ReLU: kẹp giá trị âm về 0x0000
-elsif rounded > 32767 then
-    act_out_s16 := to_signed(32767, 16);    -- Bão hòa dương: kẹp về 0x7FFF (không wrap-around!)
-else
-    act_out_s16 := resize(rounded, 16);     -- Giữ nguyên giá trị trong [0, 32767]
-end if;
+```verilog
+    act_out_s16 = rounded < 0 ? 0 : rounded > 32767 ? 32767 : rounded[15:0];
 ```
 > **Lưu ý tính tương đương**: Với mọi `acc < 0`, ta luôn có `acc + 2^(S-1) < 2^S` nên `rounded <= 0`, do đó `ReLU(round_half_up(acc))` tương đương hoàn toàn với việc kiểm tra `acc < 0` trước. Thứ tự chuẩn quy ước là `Làm tròn+Dịch -> ReLU -> Bão hòa`.
 
 ### Bước 5 — Quyết định bit tại lớp cuối (Layer 3)
 - **Điểm quyết định thống nhất**: xét dấu trực tiếp trên **bộ tích lũy 48-bit nguyên vẹn `acc`** của Layer 3 (không dịch, không làm tròn để tránh sai lệch tại ranh giới `0`):
   $$\text{bit} = \begin{cases} \text{'1'} & \text{nếu } \text{acc} \ge 0 \\ \text{'0'} & \text{nếu } \text{acc} < 0 \end{cases}$$
-- **Trong VHDL** (chỉ tốn 1 cổng NOT trên bit dấu MSB):
-  ```vhdl
-  bit_out := not acc(47);  -- '1' khi acc >= 0, '0' khi acc < 0
+- **Trong Verilog** (chỉ tốn 1 cổng NOT trên bit dấu MSB):
+  ```verilog
+  assign bit_out = ~acc[47];
   ```
 
 ---
 
 ## 4. Định dạng tệp ROM và quy tắc đánh địa chỉ
 
-Tất cả các tệp ROM nằm trong thư mục `rom/`, ghi theo **mã hex bù hai viết hoa, mỗi dòng đúng 1 từ, không có dòng tiêu đề hay chú thích** (đọc trực tiếp bằng `hread` trong `std.textio` / `ieee.std_logic_textio` hoặc khởi tạo BRAM Vivado).
+Tất cả các tệp ROM nằm trong thư mục `rom/`, ghi theo **mã hex bù hai viết hoa, mỗi dòng đúng 1 từ, không có dòng tiêu đề hay chú thích** (scripts/prepare.py ghép và chia bank cho `$readmemh`).
 
 ### Bảng danh mục tệp ROM
 
@@ -152,13 +144,13 @@ Thư mục `vectors/` chứa trọn bộ **16 symbol kiểm thử và hồi quy*
    - Mỗi dòng là **1 số signed 16-bit hex (4 ký tự viết hoa)** ở định dạng `Q4.12`.
    - Symbol `s` (`0..15`) chiếm đúng 128 dòng liên tiếp từ dòng `s*128 + 1` đến `(s+1)*128` theo thứ tự `Re(Y_0), Im(Y_0), ..., Re(Y_63), Im(Y_63)`.
 2. **`vectors_expected.txt`** (`16` dòng):
-   - Mỗi dòng là chuỗi nhị phân đúng **112 ký tự `'0'`/`'1'**, tương ứng 112 bit dữ liệu đầu ra kỳ vọng từ mô hình Python fixed-point (`bit[0]` ở bên trái nhất, ứng với `std_logic_vector(0 to 111)` hoặc `bit[k]` = ký tự thứ `k`).
+   - Mỗi dòng là chuỗi nhị phân đúng **112 ký tự `'0'`/`'1'**, tương ứng 112 bit dữ liệu đầu ra kỳ vọng từ mô hình Python fixed-point (`bit[0]` ở bên trái nhất, ứng với `wire [0:111] data_bits` hoặc `bit[k]` = ký tự thứ `k`).
 3. **`vectors_expected_128.txt`** (`16` dòng):
    - Chuỗi nhị phân **128 ký tự `'0'`/`'1'**, gồm đủ 16 đầu ra của cả 8 nhánh (kể cả 16 bit pilot) để đối chiếu nếu cần.
 4. **`vectors_tx_bits.txt`**:
    - Chứa bit phát gốc 112 bit (tách riêng khỏi `vectors_expected.txt`) của các symbol OFDM thực tế để tính BER.
 5. **`demo_trace.txt` & `demo_trace.json`**:
-   - Chứa **toàn bộ giá trị trung gian** cho **Symbol 0 (`demo_h1_noiseless`)**: 128 đầu vào `x_q`, 600 giá trị `acc` & `act` của L0, 304 giá trị của L1, `8×120` giá trị của L2, và 128 logit `acc` của L3 (kèm dạng số nguyên, hex 48-bit, hex 16-bit và quy đổi float). Nếu testbench VHDL sai bit ở Symbol 0, Thành viên 3 chỉ cần in `L0[0..5]`, `L1[0..5]`, `L2[br=0, 0..5]`, `L3[0..15]` và so trực tiếp với `demo_trace.txt` để tìm đúng tầng bị lệch!
+   - Chứa **toàn bộ giá trị trung gian** cho **Symbol 0 (`demo_h1_noiseless`)**: 128 đầu vào `x_q`, 600 giá trị `acc` & `act` của L0, 304 giá trị của L1, `8×120` giá trị của L2, và 128 logit `acc` của L3 (kèm dạng số nguyên, hex 48-bit, hex 16-bit và quy đổi float). Nếu testbench Verilog sai bit ở Symbol 0, Thành viên 3 chỉ cần in `L0[0..5]`, `L1[0..5]`, `L2[br=0, 0..5]`, `L3[0..15]` và so trực tiếp với `demo_trace.txt` để tìm đúng tầng bị lệch!
 
 ### Danh sách 16 vector kiểm thử & hồi quy (`vectors_meta.json`)
 
@@ -181,34 +173,15 @@ Thư mục `vectors/` chứa trọn bộ **16 symbol kiểm thử và hồi quy*
 
 ## 6. Giao thức nạp symbol & gợi ý giao diện RTL cho Thành viên 3
 
-Đề xuất cổng giao diện top-level VHDL (`ofdm_dnn_detector`) đơn giản, chuẩn đồng bộ 1 clock:
+Module tổng hợp nằm trong [mlp.v](../member3_verilog/rtl/mlp.v).
 
-```vhdl
-entity ofdm_dnn_detector is
-    port (
-        clk       : in  std_logic;
-        rst       : in  std_logic;                          -- đồng bộ, mức cao
-        in_valid  : in  std_logic;                          -- '1' khi nạp 1 mẫu I/Q
-        in_ready  : out std_logic;                          -- '1' khi sẵn sàng nhận 128 mẫu
-        in_data   : in  std_logic_vector(15 downto 0);      -- signed Q4.12 (x[0] -> x[127])
-        out_valid : out std_logic;                          -- xung 1 chu kỳ khi đủ 112 bit
-        out_bits  : out std_logic_vector(0 to 111)          -- 112 bit dữ liệu (bit 0 = MSB trái)
-    );
-end entity;
+```verilog
+module mlp(input clk, rst, in_valid, input signed [15:0] sample,
+           output ready, out_valid, output [0:111] data_bits);
+    detector core(clk,rst,in_valid,sample,ready,out_valid,,data_bits,,);
+endmodule
 ```
 
-- **Trình tự hoạt động cho 1 symbol**:
-  1. Khi `in_ready = '1'`, testbench lần lượt cấp 128 từ từ `vectors_input.hex` khi `in_valid = '1'` (1 từ/chu kỳ, hoặc theo handshake `in_valid and in_ready`).
-  2. Sau mẫu thứ 128 (`x[127]`), `in_ready` hạ xuống `'0'`, FSM tuần tự tính `L0 → L1 → L2 (8 nhánh) → L3 (8 nhánh)` dùng 1 bộ MAC chia sẻ (48-bit accumulator).
-  3. **Ước lượng số chu kỳ tính toán với 1 bộ MAC tuần tự**:
-     - `L0`: `600 × 128 = 76.800` chu kỳ MAC
-     - `L1`: `304 × 600 = 182.400` chu kỳ MAC
-     - `L2`: `8 × 120 × 304 = 291.840` chu kỳ MAC
-     - `L3`: `8 × 16 × 120 = 15.360` chu kỳ MAC (hoặc `8 × 14 × 120 = 13.440` nếu bỏ qua 16 bit pilot)
-     - **Tổng**: `≈ 566.400` chu kỳ MAC (+ vài nghìn chu kỳ nạp/overhead FSM/pipeline; ở tần số 100 MHz tương đương `≈ 5,7 ms/symbol`). Testbench nên đặt giới hạn timeout khoảng `650.000` chu kỳ/symbol.
-  4. Khi hoàn tất, module bật `out_valid = '1'` trong 1 chu kỳ với `out_bits` hợp lệ, sau đó quay về trạng thái sẵn sàng nhận symbol tiếp theo (`in_ready = '1'`).
-- **Tối ưu bộ đệm trung gian (Activation SRAM/BRAM)**:
-  - Buffer đầu vào: `128 × 16 bit`
-  - Buffer sau L0: `600 × 16 bit`
-  - Buffer sau L1: `304 × 16 bit`
-  - Buffer sau L2: vì 8 nhánh độc lập, **chỉ cần bộ đệm `120 × 16 bit` cho 1 nhánh** (tính xong L2 của nhánh `b` thì tính ngay L3 của nhánh `b`, ghi 14 bit dữ liệu vào thanh ghi `out_bits(b*14 to b*14+13)`, rồi tái sử dụng buffer 120 từ cho nhánh `b+1`!).
+Reset đồng bộ mức cao hủy symbol đang xử lý. Mỗi cạnh lên có cả `ready` và `in_valid` nạp một từ Q4.12. Sau từ thứ 128, lõi hạ `ready` và tính đủ bốn lớp. RAM 2.048 từ chia hai vùng, lưu đủ 960 đầu ra L2 trước khi tính L3. Mỗi nhóm 16 neuron L3 dùng 120 giá trị của nhánh tương ứng.
+
+Sau 566.400 phép MAC và 5 chu kỳ phụ cho mỗi neuron trong 1.992 neuron, `out_valid` bật một chu kỳ cùng `ready`. Đọc 112 bit theo thứ tự chỉ số tăng dần. Testbench kiểm tra thêm 128 bit và bộ tích lũy qua các cổng phụ của `detector`.

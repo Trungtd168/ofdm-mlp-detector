@@ -1,0 +1,15 @@
+xsim1.log
+PASS symbols=1 samples=128 data=112
+xsim16.log
+PASS symbols=16 samples=2048 data=1792
+fixed_impl.rpt
+| Slice LUTs              |  955 |     0 |        800 |    133800 |  0.71 |
+| Slice Registers         |  664 |     0 |       1600 |    267600 |  0.25 |
+| Slice Registers                            |  664 |     0 |       1600 |    267600 |  0.25 |
+| Block RAM Tile    |  291 |     0 |          0 |       365 | 79.73 |
+| DSPs           |    1 |     0 |          0 |       740 |  0.14 |
+fixed_route.rpt
+       # of nets with routing errors.......... :           0 :
+fixed_timing.rpt
+sys_clk  {0.000 8.000}      16.000          62.500
+sys_clk             3.141        0.000                      0                 6820        0.078        0.000                      0                 6820        7.500        0.000                       0                   958

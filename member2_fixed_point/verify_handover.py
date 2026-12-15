@@ -204,7 +204,7 @@ def main():
     verify_vectors_end_to_end(det_rom, BASE_DIR / "vectors")
     verify_ber_reports(BASE_DIR / "reports")
     print("=" * 78)
-    print("ALL ACCEPTANCE CHECKS PASSED! Handover package is ready for Member 3 (VHDL).")
+    print("ALL ACCEPTANCE CHECKS PASSED! Handover package is ready for Member 3 (Verilog).")
     print("=" * 78)
 
 

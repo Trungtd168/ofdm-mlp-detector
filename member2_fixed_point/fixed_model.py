@@ -1,6 +1,6 @@
 """Member 2 - Pure-Integer Bit-Accurate Fixed-Point Inference Model (fixed_model.py).
 
-Implements the exact integer arithmetic pipeline agreed with Member 3 (VHDL RTL):
+Implements the exact integer arithmetic pipeline agreed with Member 3 (Verilog RTL):
   - ZERO floating-point operations inside `infer_int` / `infer_single_trace`
   - Signed two's-complement representation throughout
   - Pre-load 48-bit signed accumulator with 32-bit aligned bias
@@ -12,7 +12,7 @@ Implements the exact integer arithmetic pipeline agreed with Member 3 (VHDL RTL)
       3. Saturate to signed 16-bit max (+32767 = 0x7FFF)
   - Output layer (L3):
       Decision directly from exact 48-bit signed accumulator:
-         bit = 1 if acc >= 0 else 0  (in VHDL: not acc(47))
+         bit = 1 if acc >= 0 else 0  (in Verilog: ~acc[47])
   - Supports loading directly from quantized NPZ OR exclusively from exported
     `.hex` ROM files (`from_rom_dir`) for end-to-end handover verification.
 """
@@ -67,7 +67,7 @@ def load_hex_array(path, bit_width, shape):
 
 
 class FixedPointDetector:
-    """Bit-accurate pure-integer OFDM DNN detector matching VHDL RTL."""
+    """Bit-accurate pure-integer OFDM DNN detector matching Verilog RTL."""
 
     def __init__(self, params, weights_q, biases_q):
         self.params = params
@@ -129,7 +129,7 @@ class FixedPointDetector:
     def quantize_input(self, x_float):
         """Convert float I/Q input vector(s) to signed 16-bit Qm.f integers.
 
-        This simulates the ADC / FFT fixed-point front-end feeding the VHDL module.
+        This simulates the ADC / FFT fixed-point front-end feeding the Verilog module.
         """
         x_arr = np.asarray(x_float, dtype=np.float64)
         scaled = x_arr * float(1 << self.input_frac_bits)
@@ -197,7 +197,7 @@ class FixedPointDetector:
             if i < 3:
                 s = self.shifts[i]
                 offset = self.round_offsets[i]
-                # Exact match to VHDL: shift_right(acc + 2^(S-1), S)
+                # Exact match to Verilog: arithmetic shift plus rounding bit
                 rounded = (acc + offset) >> s
                 relu_out = np.maximum(rounded, np.int64(0))
                 sat_counts.append(int(np.count_nonzero(relu_out > self.act_max)))
@@ -226,7 +226,7 @@ class FixedPointDetector:
         return result
 
     def infer_single_trace(self, x_q):
-        """Pure-integer sequential reference trace for ONE symbol (for VHDL debug).
+        """Pure-integer sequential reference trace for ONE symbol (for Verilog debug).
 
         Computes every layer explicitly in pure integer arithmetic and returns
         all intermediate accumulators, rounded values, ReLU+saturated activations,
